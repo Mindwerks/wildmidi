@@ -145,7 +145,9 @@ _WM_ParseNewHmi(const uint8_t *hmi_data, uint32_t hmi_size) {
         hmi_track_offset[i] += (*hmi_data++ << 16);
         hmi_track_offset[i] += ((uint32_t)*hmi_data++ << 24);
 
-        if (hmi_size < (hmi_track_offset[i] + 0x5a + 4)) {
+        /* GHSA-rw5v-rj65-2xrg: the offset is file-controlled, so offset + 0x5e
+         * can wrap; compare against the room left instead. */
+        if ((hmi_track_offset[i] > hmi_size) || (hmi_size - hmi_track_offset[i] < 0x5a + 4)) {
             _WM_GLOBAL_ERROR(WM_ERR_NOT_HMI, "file too short", 0);
             goto _hmi_end;
         }

@@ -23,6 +23,7 @@
 #include "f_mus.h"
 #include "f_hmp.h"
 #include "f_xmidi.h"
+#include "f_hmi.h"
 
 static const uint8_t midi_type0_vlq[] = {
     'M','T','h','d', 0,0,0,6, 0,0, 0,1, 0,0x60,
@@ -76,6 +77,24 @@ static const uint8_t xmi_no_cat[] = {
     0,0,0,2, 1
 };
 
+/* GHSA-rw5v-rj65-2xrg: HMI track offset that wraps the bounds check */
+static struct _mdi *parse_hmi_offset(uint32_t offset) {
+    uint32_t size = 400;
+    uint8_t *exact = calloc(1, size);
+    struct _mdi *mdi;
+    assert(exact != NULL);
+    memcpy(exact, "HMI-MIDISONG061595", 18);
+    exact[212] = 120; /* bpm */
+    exact[228] = 1;   /* tracks */
+    exact[370] = offset & 0xff;
+    exact[371] = (offset >> 8) & 0xff;
+    exact[372] = (offset >> 16) & 0xff;
+    exact[373] = (offset >> 24) & 0xff;
+    mdi = _WM_ParseNewHmi(exact, size);
+    free(exact);
+    return mdi;
+}
+
 /* minimal 776-byte HMP header with one chunk appended */
 static struct _mdi *parse_hmp(const uint8_t *chunk, uint32_t len) {
     uint32_t size = 776 + len;
@@ -123,6 +142,9 @@ int main(void) {
     mdi = parse_hmp(hmp_ok, sizeof(hmp_ok));
     assert(mdi != NULL);
     _WM_freeMDI(mdi);
+
+    assert(parse_hmi_offset(0xffffffff) == NULL);
+    assert(parse_hmi_offset(0xffffffa2) == NULL);
 
     assert(parse(_WM_ParseNewXmi, xmi_hdr_eof, sizeof(xmi_hdr_eof)) == NULL);
     assert(parse(_WM_ParseNewXmi, xmi_no_cat, sizeof(xmi_no_cat)) == NULL);
