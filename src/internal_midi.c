@@ -2262,8 +2262,8 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
             ret_cnt += 2;
             break;
         case 0x90:
-            if (event_data[1] == 0) goto _SETUP_NOTEOFF; /* A velocity of 0 in a note on is actually a note off */
             if (input_length < 2) goto shortbuf;
+            if (event_data[1] == 0) goto _SETUP_NOTEOFF; /* A velocity of 0 in a note on is actually a note off */
             data_1 = *event_data++;
             data_2 = *event_data++;
             midi_setup_noteon(mdi, channel, data_1, data_2);
@@ -2329,7 +2329,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                             event_data++;
                             input_length--;
                             ret_cnt++;
-                        } while (*event_data > 0x7f);
+                        } while (input_length && *event_data > 0x7f);
                     }
                     if (!input_length) goto shortbuf;
                     tmp_length = (tmp_length << 7) + (*event_data & 0x7f);
@@ -2357,7 +2357,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                             event_data++;
                             input_length--;
                             ret_cnt++;
-                        } while (*event_data > 0x7f);
+                        } while (input_length && *event_data > 0x7f);
                     }
                     if (!input_length) goto shortbuf;
                     tmp_length = (tmp_length << 7) + (*event_data & 0x7f);
@@ -2413,7 +2413,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                             event_data++;
                             input_length--;
                             ret_cnt++;
-                        } while (*event_data > 0x7f);
+                        } while (input_length && *event_data > 0x7f);
                     }
                     if (!input_length) goto shortbuf;
                     tmp_length = (tmp_length << 7) + (*event_data & 0x7f);
@@ -2441,7 +2441,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                             event_data++;
                             input_length--;
                             ret_cnt++;
-                        } while (*event_data > 0x7f);
+                        } while (input_length && *event_data > 0x7f);
                     }
                     if (!input_length) goto shortbuf;
                     tmp_length = (tmp_length << 7) + (*event_data & 0x7f);
@@ -2469,7 +2469,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                             event_data++;
                             input_length--;
                             ret_cnt++;
-                        } while (*event_data > 0x7f);
+                        } while (input_length && *event_data > 0x7f);
                     }
                     if (!input_length) goto shortbuf;
                     tmp_length = (tmp_length << 7) + (*event_data & 0x7f);
@@ -2497,7 +2497,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                             event_data++;
                             input_length--;
                             ret_cnt++;
-                        } while (*event_data > 0x7f);
+                        } while (input_length && *event_data > 0x7f);
                     }
                     if (!input_length) goto shortbuf;
                     tmp_length = (tmp_length << 7) + (*event_data & 0x7f);
@@ -2525,7 +2525,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                             event_data++;
                             input_length--;
                             ret_cnt++;
-                        } while (*event_data > 0x7f);
+                        } while (input_length && *event_data > 0x7f);
                     }
                     if (!input_length) goto shortbuf;
                     tmp_length = (tmp_length << 7) + (*event_data & 0x7f);
@@ -2617,7 +2617,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                             event_data++;
                             input_length--;
                             ret_cnt++;
-                        } while (*event_data > 0x7f);
+                        } while (input_length && *event_data > 0x7f);
                     }
                     if (!input_length) goto shortbuf;
                     tmp_length = (tmp_length << 7) + (*event_data & 0x7f);
@@ -2640,7 +2640,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                         event_data++;
                         input_length--;
                         ret_cnt++;
-                    } while (*event_data > 0x7f);
+                    } while (input_length && *event_data > 0x7f);
                 }
                 if (!input_length) goto shortbuf;
                 sysex_len = (sysex_len << 7) + (*event_data & 0x7F);
@@ -2654,7 +2654,11 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
 
                 if (sysex_store[sysex_len - 1] == 0xF7) {
                     uint8_t rolandsysexid[] = { 0x41, 0x10, 0x42, 0x12 };
-                    if (sysex_len >= 4 && memcmp(rolandsysexid, sysex_store, 4) == 0) {
+                    /* The checksum loop below needs an F7 at index 6 or later
+                     * to stop inside the buffer, and the handlers read up to
+                     * sysex_store[7]. The shortest Roland message acted on
+                     * here (ID, address, data, checksum, F7) is 10 bytes. */
+                    if (sysex_len >= 10 && memcmp(rolandsysexid, sysex_store, 4) == 0) {
                         /* For Roland Sysex Messages */
                         /* checksum */
                         uint8_t sysex_cs = 0;

@@ -322,13 +322,13 @@ _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
                     tracks[i] += setup_ret;
                     track_size[i] -= setup_ret;
 
-                    if (*tracks[i] > 0x7f) {
+                    if (track_size[i] && *tracks[i] > 0x7f) {
                         do {
                             if (!track_size[i]) break;
                             track_delta[i] = (track_delta[i] << 7) + (*tracks[i] & 0x7F);
                             tracks[i]++;
                             track_size[i]--;
-                        } while (*tracks[i] > 0x7f);
+                        } while (track_size[i] && *tracks[i] > 0x7f);
                     }
                     if (!track_size[i]) {
                         _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(too short)", 0);
@@ -397,13 +397,13 @@ _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
                 track_size[i] -= setup_ret;
 
                 track_delta[i] = 0;
-                if (*tracks[i] > 0x7f) {
+                if (track_size[i] && *tracks[i] > 0x7f) {
                     do {
                         if (!track_size[i]) break;
                         track_delta[i] = (track_delta[i] << 7) + (*tracks[i] & 0x7F);
                         tracks[i]++;
                         track_size[i]--;
-                    } while (*tracks[i] > 0x7f);
+                    } while (track_size[i] && *tracks[i] > 0x7f);
                 }
                 if (!track_size[i]) {
                     if (midi_type != 0) {
