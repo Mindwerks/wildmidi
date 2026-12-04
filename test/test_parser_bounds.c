@@ -9,7 +9,10 @@
  * GHSA-7hpj-m84x-rmvx (HMP half): last HMP chunk ends mid-event or mid-delta,
  * or declares a length shorter than its own header.
  * GHSA-q6qq-chjw-j24r: XMI file cut off inside the XDIR header, or right
- * after it with no CAT header. */
+ * after it with no CAT header.
+ * GHSA-fwqg-wj77-pwv6: MIDI delta-time and meta/SysEx length VLQs that run to
+ * the end of the track, a running-status note on missing its velocity, and a
+ * Roland SysEx too short for its checksum loop. */
 #undef NDEBUG /* the asserts are the test; keep them in a Release build */
 #include <assert.h>
 #include <stdint.h>
@@ -50,6 +53,32 @@ static const uint8_t mus_tick_vlq[] = {
 static const uint8_t mus_ok[] = {
     'M','U','S',0x1a, 6,0, 16,0, 1,0,
     0,0, 0,0, 0,0, 0x90,0x3c, 0x0a, 0x60, 0,0
+};
+
+/* MThd, type 0 or 1, one track, 96 ppqn; track bytes follow */
+#define MIDI_HDR(type, len) \
+    'M','T','h','d', 0,0,0,6, 0,type, 0,1, 0,0x60, \
+    'M','T','r','k', 0,0,0,len
+
+/* GHSA-fwqg-wj77-pwv6 reporter PoCs */
+static const uint8_t midi_t0_delta_eof[] = { MIDI_HDR(0, 4), 0x00, 0x90, 0x2f, 0x00 };
+static const uint8_t midi_meta_vlq_eof[] = { MIDI_HDR(0, 4), 0x00, 0xff, 0x2f, 0x9b };
+static const uint8_t midi_noteon_eof[]   = { MIDI_HDR(0, 3), 0x00, 0x90, 0x2f };
+/* the same VLQ loop in the text meta events */
+static const uint8_t midi_text_vlq_eof[] = { MIDI_HDR(0, 4), 0x00, 0xff, 0x01, 0x81 };
+/* type 1: the byte allowed after EOT is the last delta-time byte */
+static const uint8_t midi_t1_delta_eof[] = {
+    MIDI_HDR(1, 9), 0x00, 0x90, 0x3c, 0x40, 0x81, 0xff, 0x2f, 0x00, 0x80
+};
+/* Roland SysEx shorter than the checksum loop expects */
+static const uint8_t midi_roland_short[] = {
+    MIDI_HDR(0, 8), 0x00, 0xf0, 0x05, 0x41, 0x10, 0x42, 0x12, 0xf7
+};
+/* well-formed GS reset: must still be recognised */
+static const uint8_t midi_gs_reset[] = {
+    MIDI_HDR(0, 17), 0x00, 0xf0, 0x0a,
+    0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7f, 0x00, 0x41, 0xf7,
+    0x00, 0xff, 0x2f, 0x00
 };
 
 /* HMP chunks: number, length, track, delta (0x80 = 0), then events */
@@ -126,6 +155,25 @@ int main(void) {
 
     assert(parse(_WM_ParseNewXmi, xmi_hdr_eof, sizeof(xmi_hdr_eof)) == NULL);
     assert(parse(_WM_ParseNewXmi, xmi_no_cat, sizeof(xmi_no_cat)) == NULL);
+
+    /* truncated type 0 tracks end where the data ends; only the reads matter */
+    mdi = parse(_WM_ParseNewMidi, midi_t0_delta_eof, sizeof(midi_t0_delta_eof));
+    if (mdi) _WM_freeMDI(mdi);
+    mdi = parse(_WM_ParseNewMidi, midi_roland_short, sizeof(midi_roland_short));
+    if (mdi) _WM_freeMDI(mdi);
+    assert(parse(_WM_ParseNewMidi, midi_meta_vlq_eof, sizeof(midi_meta_vlq_eof)) == NULL);
+    assert(parse(_WM_ParseNewMidi, midi_noteon_eof, sizeof(midi_noteon_eof)) == NULL);
+    assert(parse(_WM_ParseNewMidi, midi_text_vlq_eof, sizeof(midi_text_vlq_eof)) == NULL);
+    assert(parse(_WM_ParseNewMidi, midi_t1_delta_eof, sizeof(midi_t1_delta_eof)) == NULL);
+    mdi = parse(_WM_ParseNewMidi, midi_gs_reset, sizeof(midi_gs_reset));
+    assert(mdi != NULL);
+    {
+        uint32_t e, found = 0;
+        for (e = 0; e < mdi->event_count; e++)
+            if (mdi->events[e].evtype == ev_sysex_roland_reset) found = 1;
+        assert(found);
+    }
+    _WM_freeMDI(mdi);
 
     mdi = parse(_WM_ParseNewMus, mus_ok, sizeof(mus_ok));
     assert(mdi != NULL);
