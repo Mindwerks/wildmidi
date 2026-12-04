@@ -115,6 +115,20 @@ static const uint8_t xmi_no_cat[] = {
     0,0,0,2, 1
 };
 
+/* XDIR/CAT/FORM XMID headers around one EVNT chunk of evlen bytes */
+#define XMI_HDR(evlen) \
+    'F','O','R','M', 0,0,0,0x0d, 'X','D','I','R','I','N','F','O', 0,0,0,2, 1, \
+    'C','A','T',' ', 0,0,0,0, 'X','M','I','D', \
+    'F','O','R','M', 0,0,0,(evlen) + 12, 'X','M','I','D', \
+    'E','V','N','T', 0,0,0,(evlen)
+/* A note on's length VLQ, or a skipped tempo event, cut off by the end of the
+ * EVNT chunk (found while checking GHSA-6232-3wmf-99qf). */
+static const uint8_t xmi_notelen_eof[] = { XMI_HDR(4), 0x90, 0x3c, 0x40, 0x81 };
+static const uint8_t xmi_notelen_none[] = { XMI_HDR(3), 0x90, 0x3c, 0x40 };
+static const uint8_t xmi_tempo_short[] = { XMI_HDR(3), 0xff, 0x51, 0x03 };
+/* well-formed, GHSA-6232-3wmf-99qf: note 0xFF on channel 15 is masked */
+static const uint8_t xmi_ok[] = { XMI_HDR(5), 0x9f, 0xff, 0x7f, 0x10, 0x00 };
+
 /* GHSA-rw5v-rj65-2xrg: HMI track offset that wraps the bounds check */
 static struct _mdi *parse_hmi_offset(uint32_t offset) {
     uint32_t size = 400;
@@ -183,6 +197,13 @@ int main(void) {
 
     assert(parse_hmi_offset(0xffffffff) == NULL);
     assert(parse_hmi_offset(0xffffffa2) == NULL);
+
+    assert(parse(_WM_ParseNewXmi, xmi_notelen_eof, sizeof(xmi_notelen_eof)) == NULL);
+    assert(parse(_WM_ParseNewXmi, xmi_notelen_none, sizeof(xmi_notelen_none)) == NULL);
+    assert(parse(_WM_ParseNewXmi, xmi_tempo_short, sizeof(xmi_tempo_short)) == NULL);
+    mdi = parse(_WM_ParseNewXmi, xmi_ok, sizeof(xmi_ok));
+    assert(mdi != NULL);
+    _WM_freeMDI(mdi);
 
     assert(parse(_WM_ParseNewXmi, xmi_hdr_eof, sizeof(xmi_hdr_eof)) == NULL);
     assert(parse(_WM_ParseNewXmi, xmi_no_cat, sizeof(xmi_no_cat)) == NULL);
