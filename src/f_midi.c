@@ -282,6 +282,13 @@ _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
                     }
                 }
                 do {
+                    /* The EOT check at load time only looks at the last bytes, which
+                     * can sit inside an earlier event's payload, so the track can run
+                     * out right after a delta. Check before peeking at the event. */
+                    if (!track_size[i]) {
+                        _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(too short)", 0);
+                        goto _end;
+                    }
                     if (tracks[i][0] > 0x7f) {
                         if (tracks[i][0] < 0xf0) {
                             /* Events 0x80 - 0xef set running event */
@@ -289,7 +296,7 @@ _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
                         } else if ((tracks[i][0] == 0xf0) || (tracks[i][0] == 0xf7)) {
                             /* Sysex resets running event */
                             running_event[i] = 0;
-                        } else if ((tracks[i][0] == 0xff) && (tracks[i][1] == 0x2f) && (tracks[i][2] == 0x00)) {
+                        } else if ((track_size[i] >= 3) && (tracks[i][0] == 0xff) && (tracks[i][1] == 0x2f) && (tracks[i][2] == 0x00)) {
                             /* End of Track */
                             end_of_tracks++;
                             /*
@@ -306,7 +313,7 @@ _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
                             tracks[i] += 3;
                             track_size[i] -= 3;
                             goto NEXT_TRACK;
-                        } else if ((tracks[i][0] == 0xff) && (tracks[i][1] == 0x51) && (tracks[i][2] == 0x03)) {
+                        } else if ((track_size[i] >= 6) && (tracks[i][0] == 0xff) && (tracks[i][1] == 0x51) && (tracks[i][2] == 0x03)) {
                             /* Tempo */
                             tempo = (tracks[i][3] << 16) + (tracks[i][4] << 8)+ tracks[i][5];
                             if (!tempo)

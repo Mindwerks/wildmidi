@@ -12,7 +12,8 @@
  * after it with no CAT header.
  * GHSA-fwqg-wj77-pwv6: MIDI delta-time and meta/SysEx length VLQs that run to
  * the end of the track, a running-status note on missing its velocity, and a
- * Roland SysEx too short for its checksum loop. */
+ * Roland SysEx too short for its checksum loop, and a type-1 track whose
+ * apparent trailing EOT is really an event payload. */
 #undef NDEBUG /* the asserts are the test; keep them in a Release build */
 #include <assert.h>
 #include <stdint.h>
@@ -69,6 +70,14 @@ static const uint8_t midi_text_vlq_eof[] = { MIDI_HDR(0, 4), 0x00, 0xff, 0x01, 0
 /* type 1: the byte allowed after EOT is the last delta-time byte */
 static const uint8_t midi_t1_delta_eof[] = {
     MIDI_HDR(1, 9), 0x00, 0x90, 0x3c, 0x40, 0x81, 0xff, 0x2f, 0x00, 0x80
+};
+/* type 1: the trailing EOT the loader checks for is really a text payload,
+ * so the track runs out right after a delta (0 bytes, then 1 byte left) */
+static const uint8_t midi_t1_fake_eot[] = {
+    MIDI_HDR(1, 8), 0x00, 0xff, 0x01, 0x03, 0xff, 0x2f, 0x00, 0x00
+};
+static const uint8_t midi_t1_fake_eot_meta[] = {
+    MIDI_HDR(1, 8), 0x00, 0xff, 0x01, 0x02, 0xff, 0x2f, 0x00, 0xff
 };
 /* Roland SysEx shorter than the checksum loop expects */
 static const uint8_t midi_roland_short[] = {
@@ -165,6 +174,8 @@ int main(void) {
     assert(parse(_WM_ParseNewMidi, midi_noteon_eof, sizeof(midi_noteon_eof)) == NULL);
     assert(parse(_WM_ParseNewMidi, midi_text_vlq_eof, sizeof(midi_text_vlq_eof)) == NULL);
     assert(parse(_WM_ParseNewMidi, midi_t1_delta_eof, sizeof(midi_t1_delta_eof)) == NULL);
+    assert(parse(_WM_ParseNewMidi, midi_t1_fake_eot, sizeof(midi_t1_fake_eot)) == NULL);
+    assert(parse(_WM_ParseNewMidi, midi_t1_fake_eot_meta, sizeof(midi_t1_fake_eot_meta)) == NULL);
     mdi = parse(_WM_ParseNewMidi, midi_gs_reset, sizeof(midi_gs_reset));
     assert(mdi != NULL);
     {
