@@ -7,7 +7,9 @@
  * GHSA-wf5x-qm25-rf67: type-0 MIDI track of only VLQ continuation bytes.
  * GHSA-98xh-c4wm-qxq9, GHSA-7hpj-m84x-rmvx: MUS score with no end marker.
  * GHSA-7hpj-m84x-rmvx (HMP half): last HMP chunk ends mid-event or mid-delta,
- * or declares a length shorter than its own header. */
+ * or declares a length shorter than its own header.
+ * GHSA-q6qq-chjw-j24r: XMI file cut off inside the XDIR header, or right
+ * after it with no CAT header. */
 #undef NDEBUG /* the asserts are the test; keep them in a Release build */
 #include <assert.h>
 #include <stdint.h>
@@ -20,6 +22,7 @@
 #include "f_midi.h"
 #include "f_mus.h"
 #include "f_hmp.h"
+#include "f_xmidi.h"
 
 static const uint8_t midi_type0_vlq[] = {
     'M','T','h','d', 0,0,0,6, 0,0, 0,1, 0,0x60,
@@ -61,6 +64,16 @@ static const uint8_t hmp_len_underflow[] = {
 };
 static const uint8_t hmp_ok[] = {
     0,0,0,0, 20,0,0,0, 0,0,0,0, 0x80, 0x90,0x3c,0x40, 0x8a, 0xff,0x2f,0x00
+};
+
+/* XMI cut off before the form count byte (18 bytes) */
+static const uint8_t xmi_hdr_eof[] = {
+    'F','O','R','M', 0,0,0,0x0e, 'X','D','I','R','I','N','F','O', 0,0
+};
+/* XDIR chunk ends exactly at end of file: no room for the CAT header */
+static const uint8_t xmi_no_cat[] = {
+    'F','O','R','M', 0,0,0,0x0d, 'X','D','I','R','I','N','F','O',
+    0,0,0,2, 1
 };
 
 /* minimal 776-byte HMP header with one chunk appended */
@@ -110,6 +123,9 @@ int main(void) {
     mdi = parse_hmp(hmp_ok, sizeof(hmp_ok));
     assert(mdi != NULL);
     _WM_freeMDI(mdi);
+
+    assert(parse(_WM_ParseNewXmi, xmi_hdr_eof, sizeof(xmi_hdr_eof)) == NULL);
+    assert(parse(_WM_ParseNewXmi, xmi_no_cat, sizeof(xmi_no_cat)) == NULL);
 
     mdi = parse(_WM_ParseNewMus, mus_ok, sizeof(mus_ok));
     assert(mdi != NULL);
