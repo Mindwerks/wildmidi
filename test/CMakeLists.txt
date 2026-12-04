@@ -49,3 +49,8 @@ ADD_EXECUTABLE(test_parser_bounds test_parser_bounds.c)
 TARGET_INCLUDE_DIRECTORIES(test_parser_bounds PRIVATE ${CMAKE_SOURCE_DIR}/include)
 TARGET_LINK_LIBRARIES(test_parser_bounds libwildmidi-static ${M_LIBRARY})
 ADD_TEST(NAME parser_bounds COMMAND test_parser_bounds)
+
+ADD_EXECUTABLE(test_gus_envelope test_gus_envelope.c)
+TARGET_INCLUDE_DIRECTORIES(test_gus_envelope PRIVATE ${CMAKE_SOURCE_DIR}/include)
+TARGET_LINK_LIBRARIES(test_gus_envelope libwildmidi-static ${M_LIBRARY})
+ADD_TEST(NAME gus_envelope COMMAND test_gus_envelope)

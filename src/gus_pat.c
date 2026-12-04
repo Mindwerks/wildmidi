@@ -881,8 +881,15 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
                 uint8_t env_rate = gus_patch[gus_ptr + 37 + i];
                 gus_sample->env_target[i] = 16448 * gus_patch[gus_ptr + 43 + i];
                 GUSPAT_INT_DEBUG("Envelope Level",gus_patch[gus_ptr+43+i]); GUSPAT_FLOAT_DEBUG("Envelope Time",env_time_table[env_rate]);
-                gus_sample->env_rate[i] = (int32_t) (4194303.0f
-                        / ((float) _WM_SampleRate * env_time_table[env_rate]));
+                /* Rate bytes 0, 64, 128 and 192 have a time of 0.0: dividing by it
+                 * gives inf, and casting that to int32_t is undefined (INT_MIN on
+                 * x86, a negative rate), so the fallback below never ran. */
+                if (env_time_table[env_rate] == 0.0f) {
+                    gus_sample->env_rate[i] = 0;
+                } else {
+                    gus_sample->env_rate[i] = (int32_t) (4194303.0f
+                            / ((float) _WM_SampleRate * env_time_table[env_rate]));
+                }
                 GUSPAT_INT_DEBUG("Envelope Rate",gus_sample->env_rate[i]); GUSPAT_INT_DEBUG("GUSPAT Rate",env_rate);
                 if (gus_sample->env_rate[i] == 0) {
                     _WM_DEBUG_MSG("%s: Warning: found invalid envelope(%u) rate setting in %s. Using %f instead.",
