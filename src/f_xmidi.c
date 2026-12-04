@@ -263,7 +263,10 @@ struct _mdi *_WM_ParseNewXmi(const uint8_t *xmi_data, uint32_t xmi_size) {
                 /* Each EVNT chunk is an independent sequence */
                 xmi_loop_forever = 0;
 
-                do {
+                /* Every read below is bounded by xmi_evntlen, which the check
+                 * above keeps inside the buffer: an event, a note length or a
+                 * skipped tempo must not run past the end of its EVNT chunk. */
+                while (xmi_evntlen) {
                     if (*xmi_data < 0x80) {
                         xmi_delta = 0;
                         if (*xmi_data > 0x7f) {
@@ -329,7 +332,7 @@ struct _mdi *_WM_ParseNewXmi(const uint8_t *xmi_data, uint32_t xmi_size) {
                         } while (xmi_delta);
 
                     } else {
-                        if ((xmi_data[0] == 0xff) && (xmi_data[1] == 0x51) && (xmi_data[2] == 0x03)) {
+                        if ((xmi_evntlen >= 6) && (xmi_data[0] == 0xff) && (xmi_data[1] == 0x51) && (xmi_data[2] == 0x03)) {
                             /* Ignore tempo events */
                             setup_ret = 6;
                             goto _XMI_Next_Event;
@@ -362,7 +365,7 @@ struct _mdi *_WM_ParseNewXmi(const uint8_t *xmi_data, uint32_t xmi_size) {
                                 break;
                             }
                         }
-                        if ((setup_ret = _WM_SetupMidiEvent(xmi_mdi,xmi_data, xmi_size, 0)) == 0) {
+                        if ((setup_ret = _WM_SetupMidiEvent(xmi_mdi,xmi_data, xmi_evntlen, 0)) == 0) {
                             goto _xmi_end;
                         }
 
@@ -380,13 +383,16 @@ struct _mdi *_WM_ParseNewXmi(const uint8_t *xmi_data, uint32_t xmi_size) {
 
                             xmi_tmpdata = 0;
 
-                            if (*xmi_data > 0x7f) {
-                                while (*xmi_data > 0x7f) {
-                                    xmi_tmpdata = (xmi_tmpdata << 7) | (*xmi_data++ & 0x7f);
-                                    xmi_size--;
-                                    xmi_evntlen--;
-                                    xmi_subformlen--;
-                                }
+                            /* the note length VLQ can be cut off by the end of the chunk */
+                            while (xmi_evntlen && (*xmi_data > 0x7f)) {
+                                xmi_tmpdata = (xmi_tmpdata << 7) | (*xmi_data++ & 0x7f);
+                                xmi_size--;
+                                xmi_evntlen--;
+                                xmi_subformlen--;
+                            }
+                            if (!xmi_evntlen) {
+                                _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(too short)", 0);
+                                goto _xmi_end;
                             }
                             xmi_tmpdata = (xmi_tmpdata << 7) | (*xmi_data++ & 0x7f);
                             xmi_size--;
@@ -417,7 +423,7 @@ struct _mdi *_WM_ParseNewXmi(const uint8_t *xmi_data, uint32_t xmi_size) {
                         }
                     }
 
-                } while (xmi_evntlen);
+                }
 
             } else {
                 _WM_GLOBAL_ERROR(WM_ERR_NOT_XMI, NULL, 0);
