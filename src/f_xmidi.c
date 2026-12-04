@@ -63,6 +63,13 @@ struct _mdi *_WM_ParseNewXmi(const uint8_t *xmi_data, uint32_t xmi_size) {
 
     uint32_t xmi_evnt_cnt = 0;
 
+    /* GHSA-q6qq-chjw-j24r: the FORM/XDIRINFO header below is read without
+     * per-field checks; it is 21 bytes (tag, length, XDIRINFO, 4 unknown
+     * bytes, form count). */
+    if (xmi_size < 21) {
+        _WM_GLOBAL_ERROR(WM_ERR_NOT_XMI, NULL, 0);
+        return NULL;
+    }
 
     if (memcmp(xmi_data,"FORM",4)) {
         _WM_GLOBAL_ERROR(WM_ERR_NOT_XMI, NULL, 0);
@@ -116,6 +123,12 @@ struct _mdi *_WM_ParseNewXmi(const uint8_t *xmi_data, uint32_t xmi_size) {
     xmi_tmpdata -= 13;
     xmi_data += xmi_tmpdata;
     xmi_size -= xmi_tmpdata;
+
+    /* CAT header: 4-byte tag + 4-byte length + 4-byte XMID tag = 12 bytes */
+    if (xmi_size < 12) {
+        _WM_GLOBAL_ERROR(WM_ERR_NOT_XMI, NULL, 0);
+        return NULL;
+    }
 
     /* FIXME: Check: may not even need to process CAT information */
     if (memcmp(xmi_data,"CAT ",4)) {
