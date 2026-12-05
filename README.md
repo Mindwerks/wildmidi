@@ -8,7 +8,7 @@ FM banks, or the built-in OPL3 FM synthesizer. The library API is
 designed so that it is easy to include WildMIDI into applications
 that wish to include MIDI file playback.
 
-Version: 0.5.0
+Version: 0.5.1
 Licenses: GPLv3+ and LGPLv3
 Website: https://github.com/Mindwerks/wildmidi
 
@@ -72,7 +72,7 @@ cannot provide.
 
 CHANGELOG
 
-0.5.1 (unreleased)
+0.5.1 (2026-12-05)
 * Support for playing and converting Yamaha SMAF (`.mmf`) ringtone files:
   the HandyPhone (MA-1/MA-2) and Mobile Standard (MA-3/MA-5) score formats.
   The MA-7 "SEQU" also supported.
@@ -89,8 +89,26 @@ CHANGELOG
   file the file itself is looped at end-of-track; with several files, or a
   directory, the whole playlist is repeated instead, reshuffling each pass
   when combined with `-S`.
+* SF2: fix wrong instruments with sparse banks (such as eawpats' bank 8):
+  a missing program now falls back to bank 0 again (0.5.0 regression, bug
+  #295.)
+* SF2: `WildMidi_MasterVolume()` and `WM_MO_LOG_VOLUME` now take effect,
+  output no longer clips at full scale, and notes still held at the end of
+  the song are released (bug #295.)
+* SF2: no burst of stacked notes after WildMidi_FastSeek() or
+  WildMidi_SongSeek() (bug #297.)
+* SF2: updated TinySoundFont to TinySoundFont2 v2.023 (thanks to anzz1,
+  PRs #298 and #300.)
+* XMI to MIDI conversion: sequences other than the first now keep their
+  speed, and an XMI file without an XDIR header is accepted (bug #301.)
+* Security fixes: out-of-bounds reads in the MIDI, MUS, HMI and XMI parsers,
+  a bounds check that could wrap in the HMI parser, and undefined behaviour
+  in the parsers and the GUS patch loader for crafted files. Thanks to
+  glitchfox and the other reporters (PRs #293, #294, #303, #305, #306, #307
+  and #308.)
 * Added `ci-local.sh` to run the GitHub CI jobs locally before pushing,
   including the BSD builds under qemu.
+* The library is API/ABI compatible with 0.4.x and 0.5.0 versions.
 
 0.5.0 (2026-07-24)
 * SoundFont2 (SF2) rendering support via TinySoundFont. Enabled by default,
