@@ -65,7 +65,7 @@ pub fn build(b: *std.Build) void {
         },
         .{
             .WILDMIDI_CFG = b.pathFromRoot("cfg/wildmidi.cfg"),
-            .WILDMIDI_VERSION = "0.4.6",
+            .WILDMIDI_VERSION = "0.5.2",
             .HAVE_C_INLINE = 1,
             .HAVE_C___INLINE = 1,
             .HAVE_C___INLINE__ = 1,

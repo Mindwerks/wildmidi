@@ -8,7 +8,7 @@ FM banks, or the built-in OPL3 FM synthesizer. The library API is
 designed so that it is easy to include WildMIDI into applications
 that wish to include MIDI file playback.
 
-Version: 0.5.1
+Version: 0.5.2
 Licenses: GPLv3+ and LGPLv3
 Website: https://github.com/Mindwerks/wildmidi
 
@@ -71,6 +71,19 @@ This does not replace CI: the macOS and Windows jobs need runners a Linux host
 cannot provide.
 
 CHANGELOG
+
+0.5.2 (2026-12-11)
+* Security fixes in the GUS patch loader: a heap overflow when converting
+  8-bit reverse ping-pong samples and odd-length 16-bit reverse samples, and
+  a divide by zero for a sample rate of 0 or a very low root frequency
+  (GHSA-crc4-wj7m-j8pc, GHSA-wrc2-gjfj-7r54.)
+* Security fix: WildMidi_GetMidiOutput() could write past its buffer for a
+  MIDI file with long text events (GHSA-wrc2-gjfj-7r54.)
+* Security fixes: a long file name overflowed the error string buffer, and
+  the config parser read out of bounds on short `env_time`/`env_level`
+  options and on `dir ""`, which is now rejected (GHSA-wrc2-gjfj-7r54.)
+  Thanks to Bugsy Hewitt for reporting these.
+* The library is API/ABI compatible with 0.4.x and 0.5.x versions.
 
 0.5.1 (2026-12-05)
 * Support for playing and converting Yamaha SMAF (`.mmf`) ringtone files:
