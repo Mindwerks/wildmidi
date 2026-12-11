@@ -684,6 +684,9 @@ static inline uint32_t get_inc_detune(struct _mdi *mdi, struct _note *nte,
         note_f = 12700;
     }
     freq = _WM_freq_table[(note_f % 1200)] >> (10 - (note_f / 1200));
+    if (__builtin_expect((nte->sample->inc_div == 0), 0)) {
+        return 0;
+    }
     return (((freq / ((_WM_SampleRate * 100) / 1024)) * 1024
              / nte->sample->inc_div));
 }
