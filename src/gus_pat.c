@@ -54,641 +54,93 @@
 #define GUSPAT_END_DEBUG()
 #endif
 
-/* sample data conversion functions
- * convert data to signed shorts
- */
+/* Sample data conversion: every GUS sample mode ends up as signed 16-bit
+ * frames, playing forward, with any ping-pong loop unrolled. */
 
-/* 8bit signed */
-static int convert_8s(uint8_t *data, struct _sample *gus_sample) {
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->data_length;
-    int16_t *write_data = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc((gus_sample->data_length + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data++ = (*read_data++) << 8;
-        } while (read_data != read_end);
-        return 0;
+/* A ping-pong loop ending on the last frame reads one frame past the data.
+ * That frame decodes as zero bytes, which is what the file buffer's
+ * terminating NUL gave the converters this replaced. */
+static int16_t gus_frame(const uint8_t *data, uint32_t frames, uint32_t frame, uint8_t modes) {
+    uint16_t v;
+    if (frame >= frames) {
+        v = 0;
+    } else if (modes & SAMPLE_16BIT) {
+        v = (uint16_t)(data[frame * 2] | (data[frame * 2 + 1] << 8));
+    } else {
+        v = (uint16_t)(data[frame] << 8);
     }
-
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-
-    return -1;
+    if (modes & SAMPLE_UNSIGNED) v ^= 0x8000;
+    return (int16_t)v;
 }
 
-/* 8bit signed ping pong */
-static int convert_8sp(uint8_t *data, struct _sample *gus_sample) {
-    uint32_t loop_length = gus_sample->loop_end
-            - gus_sample->loop_start;
-    uint32_t dloop_length = loop_length * 2;
-    uint32_t new_length = gus_sample->data_length + dloop_length;
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->loop_start;
-    int16_t *write_data = NULL;
-    int16_t *write_data_a = NULL;
-    int16_t *write_data_b = NULL;
+/* Loop points are in frames of the forward-playing output. The loader must
+ * already have checked loop_start <= loop_end <= frames and that the
+ * unrolled length fits in 22.10 fixed point. */
+static int convert_gus_sample(const uint8_t *data, uint32_t data_bytes, struct _sample *gus_sample, uint32_t frames) {
+    uint8_t modes = gus_sample->modes;
+    uint32_t loop_start = gus_sample->loop_start;
+    uint32_t loop_end = gus_sample->loop_end;
+    uint32_t loop_length, new_length, i, src;
+    int16_t *out;
 
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc((new_length + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        while (read_data < read_end) {
-            *write_data++ = (*read_data++) << 8;
+    loop_length = loop_end - loop_start;
+    if (!(modes & SAMPLE_PINGPONG)) loop_length = 0;
+    new_length = frames + 2 * loop_length;
+
+    out = (int16_t *) calloc(new_length + 2, sizeof(int16_t));
+    if (out == NULL) {
+        _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
+        return -1;
+    }
+
+    /* An unrolled loop that ends on the last frame also stores that frame in
+     * the first padding slot, where the mixer interpolates at the loop end. */
+    for (i = 0; i < new_length + ((loop_length && loop_end == frames) ? 1 : 0); i++) {
+        if (loop_length == 0 || i <= loop_end) {
+            src = i;
+        } else if (i <= loop_end + loop_length) {
+            src = loop_end - (i - loop_end);
+        } else if (i <= loop_end + 2 * loop_length) {
+            src = loop_start + (i - loop_end - loop_length);
+        } else {
+            src = i - 2 * loop_length;
         }
-
-        *write_data = (*read_data++ << 8);
-        write_data_a = write_data + dloop_length;
-        *write_data_a-- = *write_data;
-        write_data++;
-        write_data_b = write_data + dloop_length;
-        read_end = data + gus_sample->loop_end;
-        do {
-            *write_data = (*read_data++) << 8;
-            *write_data_a-- = *write_data;
-            *write_data_b++ = *write_data;
-            write_data++;
-        } while (read_data != read_end);
-
-        *write_data = (*read_data++ << 8);
-        *write_data_b++ = *write_data;
-        read_end = data + gus_sample->data_length;
-        while (read_data < read_end) {
-            *write_data_b++ = (*read_data++) << 8;
-        }
-        gus_sample->loop_start += loop_length;
-        gus_sample->loop_end += dloop_length;
-        gus_sample->data_length = new_length;
-        gus_sample->modes ^= SAMPLE_PINGPONG;
-        return 0;
+        if (modes & SAMPLE_REVERSE) src = frames - 1 - src;
+        out[i] = gus_frame(data, frames, src, modes);
     }
 
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
+    /* An odd trailing byte of a forward 16-bit sample is not a frame, but
+     * the first padding slot has always held it as the low byte, with the
+     * byte that follows the sample (still inside the file buffer, which
+     * has one spare byte) as the high byte. A ping-pong loop reaching the
+     * last frame already filled that slot above. */
+    if ((modes & SAMPLE_16BIT) && (data_bytes & 1)
+            && !(modes & SAMPLE_REVERSE) && (loop_length == 0 || loop_end < frames)) {
+        uint16_t v = (uint16_t)(data[data_bytes - 1] | (data[data_bytes] << 8));
+        if (modes & SAMPLE_UNSIGNED) v ^= 0x8000;
+        out[new_length] = (int16_t)v;
+    }
+
+    if (loop_length) {
+        loop_start = loop_end;
+        loop_end += 2 * loop_length;
+    }
+
+    gus_sample->data = out;
+    gus_sample->data_length = new_length;
+    gus_sample->loop_start = loop_start;
+    gus_sample->loop_end = loop_end;
+    gus_sample->modes &= ~(SAMPLE_UNSIGNED | SAMPLE_PINGPONG | SAMPLE_REVERSE);
+    return 0;
 }
 
-/* 8bit signed reverse */
-static int convert_8sr(uint8_t *data, struct _sample *gus_sample) {
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->data_length;
-    int16_t *write_data = NULL;
-    uint32_t tmp_loop = 0;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc((gus_sample->data_length + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data + gus_sample->data_length - 1;
-        do {
-            *write_data-- = (*read_data++) << 8;
-        } while (read_data != read_end);
-        tmp_loop = gus_sample->loop_end;
-        gus_sample->loop_end = gus_sample->data_length - gus_sample->loop_start;
-        gus_sample->loop_start = gus_sample->data_length - tmp_loop;
-        gus_sample->loop_fraction = ((gus_sample->loop_fraction & 0x0f) << 4)
-                | ((gus_sample->loop_fraction & 0xf0) >> 4);
-        gus_sample->modes ^= SAMPLE_REVERSE;
-        return 0;
+static void free_gus_samples(struct _sample *s) {
+    while (s) {
+        struct _sample *next = s->next;
+        free(s->data);
+        free(s);
+        s = next;
     }
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 8bit signed reverse ping pong */
-static int convert_8srp(uint8_t *data, struct _sample *gus_sample) {
-    uint32_t loop_length = gus_sample->loop_end
-            - gus_sample->loop_start;
-    uint32_t dloop_length = loop_length * 2;
-    uint32_t new_length = gus_sample->data_length + dloop_length;
-    uint8_t *read_data = data + gus_sample->data_length - 1;
-    uint8_t *read_end = data + gus_sample->loop_end;
-    int16_t *write_data = NULL;
-    int16_t *write_data_a = NULL;
-    int16_t *write_data_b = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc((new_length + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data++ = (*read_data--) << 8;
-        } while (read_data != read_end);
-
-        *write_data = (*read_data-- << 8);
-        write_data_a = write_data + dloop_length;
-        *write_data_a-- = *write_data;
-        write_data++;
-        write_data_b = write_data + dloop_length;
-        read_end = data + gus_sample->loop_start;
-        do {
-            *write_data = (*read_data--) << 8;
-            *write_data_a-- = *write_data;
-            *write_data_b++ = *write_data;
-            write_data++;
-        } while (read_data != read_end);
-
-        *write_data = (*read_data-- << 8);
-        *write_data_b++ = *write_data;
-        read_end = data - 1;
-        do {
-            *write_data_b++ = (*read_data--) << 8;
-            write_data_b++;
-        } while (read_data != read_end);
-        gus_sample->loop_start += loop_length;
-        gus_sample->loop_end += dloop_length;
-        gus_sample->data_length = new_length;
-        gus_sample->modes ^= SAMPLE_PINGPONG | SAMPLE_REVERSE;
-        return 0;
-    }
-
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 8bit unsigned */
-static int convert_8u(uint8_t *data, struct _sample *gus_sample) {
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->data_length;
-    int16_t *write_data = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc((gus_sample->data_length + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data++ = ((*read_data++) ^ 0x80) << 8;
-        } while (read_data != read_end);
-        gus_sample->modes ^= SAMPLE_UNSIGNED;
-        return 0;
-    }
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 8bit unsigned ping pong */
-static int convert_8up(uint8_t *data, struct _sample *gus_sample) {
-    uint32_t loop_length = gus_sample->loop_end
-            - gus_sample->loop_start;
-    uint32_t dloop_length = loop_length * 2;
-    uint32_t new_length = gus_sample->data_length + dloop_length;
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->loop_start;
-    int16_t *write_data = NULL;
-    int16_t *write_data_a = NULL;
-    int16_t *write_data_b = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc((new_length + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        while (read_data < read_end) {
-            *write_data++ = ((*read_data++) ^ 0x80) << 8;
-        }
-
-        *write_data = ((*read_data++) ^ 0x80) << 8;
-        write_data_a = write_data + dloop_length;
-        *write_data_a-- = *write_data;
-        write_data++;
-        write_data_b = write_data + dloop_length;
-        read_end = data + gus_sample->loop_end;
-        do {
-            *write_data = ((*read_data++) ^ 0x80) << 8;
-            *write_data_a-- = *write_data;
-            *write_data_b++ = *write_data;
-            write_data++;
-        } while (read_data != read_end);
-
-        *write_data = ((*read_data++) ^ 0x80) << 8;
-        *write_data_b++ = *write_data;
-        read_end = data + gus_sample->data_length;
-        while (read_data < read_end) {
-            *write_data_b++ = ((*read_data++) ^ 0x80) << 8;
-        }
-
-        gus_sample->loop_start += loop_length;
-        gus_sample->loop_end += dloop_length;
-        gus_sample->data_length = new_length;
-        gus_sample->modes ^= SAMPLE_PINGPONG | SAMPLE_UNSIGNED;
-        return 0;
-    }
-
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 8bit unsigned reverse */
-static int convert_8ur(uint8_t *data, struct _sample *gus_sample) {
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->data_length;
-    int16_t *write_data = NULL;
-    uint32_t tmp_loop = 0;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc((gus_sample->data_length + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data + gus_sample->data_length - 1;
-        do {
-            *write_data-- = ((*read_data++) ^ 0x80) << 8;
-        } while (read_data != read_end);
-        tmp_loop = gus_sample->loop_end;
-        gus_sample->loop_end = gus_sample->data_length - gus_sample->loop_start;
-        gus_sample->loop_start = gus_sample->data_length - tmp_loop;
-        gus_sample->loop_fraction = ((gus_sample->loop_fraction & 0x0f) << 4)
-                | ((gus_sample->loop_fraction & 0xf0) >> 4);
-        gus_sample->modes ^= SAMPLE_REVERSE | SAMPLE_UNSIGNED;
-        return 0;
-    }
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 8bit unsigned reverse ping pong */
-static int convert_8urp(uint8_t *data, struct _sample *gus_sample) {
-    uint32_t loop_length = gus_sample->loop_end
-            - gus_sample->loop_start;
-    uint32_t dloop_length = loop_length * 2;
-    uint32_t new_length = gus_sample->data_length + dloop_length;
-    uint8_t *read_data = data + gus_sample->data_length - 1;
-    uint8_t *read_end = data + gus_sample->loop_end;
-    int16_t *write_data = NULL;
-    int16_t *write_data_a = NULL;
-    int16_t *write_data_b = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc((new_length + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data++ = ((*read_data--) ^ 0x80) << 8;
-        } while (read_data != read_end);
-
-        *write_data = ((*read_data--) ^ 0x80) << 8;
-        write_data_a = write_data + dloop_length;
-        *write_data_a-- = *write_data;
-        write_data++;
-        write_data_b = write_data + dloop_length;
-        read_end = data + gus_sample->loop_start;
-        do {
-            *write_data = ((*read_data--) ^ 0x80) << 8;
-            *write_data_a-- = *write_data;
-            *write_data_b++ = *write_data;
-            write_data++;
-        } while (read_data != read_end);
-
-        *write_data = ((*read_data--) ^ 0x80) << 8;
-        *write_data_b++ = *write_data;
-        read_end = data - 1;
-        do {
-            *write_data_b++ = ((*read_data--) ^ 0x80) << 8;
-        } while (read_data != read_end);
-        gus_sample->loop_start += loop_length;
-        gus_sample->loop_end += dloop_length;
-        gus_sample->data_length = new_length;
-        gus_sample->modes ^= SAMPLE_PINGPONG | SAMPLE_REVERSE | SAMPLE_UNSIGNED;
-        return 0;
-    }
-
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 16bit signed */
-static int convert_16s(uint8_t *data, struct _sample *gus_sample) {
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->data_length;
-    int16_t *write_data = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc(((gus_sample->data_length >> 1) + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data = *read_data++;
-            *write_data++ |= (*read_data++) << 8;
-        } while (read_data < read_end);
-
-        gus_sample->loop_start >>= 1;
-        gus_sample->loop_end >>= 1;
-        gus_sample->data_length >>= 1;
-        return 0;
-    }
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 16bit signed ping pong */
-static int convert_16sp(uint8_t *data, struct _sample *gus_sample) {
-    uint32_t loop_length = gus_sample->loop_end
-            - gus_sample->loop_start;
-    uint32_t dloop_length = loop_length * 2;
-    uint32_t new_length = gus_sample->data_length + dloop_length;
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->loop_start;
-    int16_t *write_data = NULL;
-    int16_t *write_data_a = NULL;
-    int16_t *write_data_b = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc(((new_length >> 1) + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data = (*read_data++);
-            *write_data++ |= (*read_data++) << 8;
-        } while (read_data < read_end);
-
-        *write_data = (*read_data++);
-        *write_data |= (*read_data++) << 8;
-        write_data_a = write_data + (dloop_length >> 1);
-        *write_data_a-- = *write_data;
-        write_data++;
-        write_data_b = write_data + (dloop_length >> 1);
-        read_end = data + gus_sample->loop_end;
-        do {
-            *write_data = (*read_data++);
-            *write_data |= (*read_data++) << 8;
-            *write_data_a-- = *write_data;
-            *write_data_b++ = *write_data;
-            write_data++;
-        } while (read_data < read_end);
-
-        *write_data = *(read_data++);
-        *write_data |= (*read_data++) << 8;
-        *write_data_b++ = *write_data;
-        read_end = data + gus_sample->data_length;
-        if (__builtin_expect((read_data != read_end), 1)) {
-            do {
-                *write_data_b = *(read_data++);
-                *write_data_b++ |= (*read_data++) << 8;
-            } while (read_data < read_end);
-        }
-        gus_sample->loop_start += loop_length;
-        gus_sample->loop_end += dloop_length;
-        gus_sample->data_length = new_length;
-        gus_sample->modes ^= SAMPLE_PINGPONG;
-        gus_sample->loop_start >>= 1;
-        gus_sample->loop_end >>= 1;
-        gus_sample->data_length >>= 1;
-        return 0;
-    }
-
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 16bit signed reverse */
-static int convert_16sr(uint8_t *data, struct _sample *gus_sample) {
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->data_length;
-    int16_t *write_data = NULL;
-    uint32_t tmp_loop = 0;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc(((gus_sample->data_length >> 1) + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data + (gus_sample->data_length >> 1) - 1;
-        do {
-            *write_data = *read_data++;
-            *write_data-- |= (*read_data++) << 8;
-        } while (read_data < read_end);
-        tmp_loop = gus_sample->loop_end;
-        gus_sample->loop_end = gus_sample->data_length - gus_sample->loop_start;
-        gus_sample->loop_start = gus_sample->data_length - tmp_loop;
-        gus_sample->loop_fraction = ((gus_sample->loop_fraction & 0x0f) << 4)
-                | ((gus_sample->loop_fraction & 0xf0) >> 4);
-        gus_sample->loop_start >>= 1;
-        gus_sample->loop_end >>= 1;
-        gus_sample->data_length >>= 1;
-        gus_sample->modes ^= SAMPLE_REVERSE;
-        return 0;
-    }
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 16bit signed reverse ping pong */
-static int convert_16srp(uint8_t *data, struct _sample *gus_sample) {
-    uint32_t loop_length = gus_sample->loop_end
-            - gus_sample->loop_start;
-    uint32_t dloop_length = loop_length * 2;
-    uint32_t new_length = gus_sample->data_length + dloop_length;
-    uint8_t *read_data = data + gus_sample->data_length - 1;
-    uint8_t *read_end = data + gus_sample->loop_end;
-    int16_t *write_data = NULL;
-    int16_t *write_data_a = NULL;
-    int16_t *write_data_b = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc(((new_length >> 1) + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data = (*read_data--) << 8;
-            *write_data++ |= *read_data--;
-        } while (read_data < read_end);
-
-        *write_data = (*read_data-- << 8);
-        *write_data |= *read_data--;
-        write_data_a = write_data + (dloop_length >> 1);
-        *write_data_a-- = *write_data;
-        write_data++;
-        write_data_b = write_data + (dloop_length >> 1);
-        read_end = data + gus_sample->loop_start;
-        do {
-            *write_data = (*read_data--) << 8;
-            *write_data |= *read_data--;
-            *write_data_a-- = *write_data;
-            *write_data_b++ = *write_data;
-            write_data++;
-        } while (read_data < read_end);
-
-        *write_data = ((*read_data--) << 8);
-        *write_data |= *read_data--;
-        *write_data_b++ = *write_data;
-        read_end = data - 1;
-        do {
-            *write_data_b = (*read_data--) << 8;
-            *write_data_b++ |= *read_data--;
-        } while (read_data < read_end);
-        gus_sample->loop_start += loop_length;
-        gus_sample->loop_end += dloop_length;
-        gus_sample->data_length = new_length;
-        gus_sample->modes ^= SAMPLE_PINGPONG | SAMPLE_REVERSE;
-        return 0;
-    }
-
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 16bit unsigned */
-static int convert_16u(uint8_t *data, struct _sample *gus_sample) {
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->data_length;
-    int16_t *write_data = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc(((gus_sample->data_length >> 1) + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data = *read_data++;
-            *write_data++ |= ((*read_data++) ^ 0x80) << 8;
-        } while (read_data < read_end);
-        gus_sample->loop_start >>= 1;
-        gus_sample->loop_end >>= 1;
-        gus_sample->data_length >>= 1;
-        gus_sample->modes ^= SAMPLE_UNSIGNED;
-        return 0;
-    }
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 16bit unsigned ping pong */
-static int convert_16up(uint8_t *data, struct _sample *gus_sample) {
-    uint32_t loop_length = gus_sample->loop_end
-            - gus_sample->loop_start;
-    uint32_t dloop_length = loop_length * 2;
-    uint32_t new_length = gus_sample->data_length + dloop_length;
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->loop_start;
-    int16_t *write_data = NULL;
-    int16_t *write_data_a = NULL;
-    int16_t *write_data_b = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc(((new_length >> 1) + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data = (*read_data++);
-            *write_data++ |= ((*read_data++) ^ 0x80) << 8;
-        } while (read_data < read_end);
-
-        *write_data = (*read_data++);
-        *write_data |= ((*read_data++) ^ 0x80) << 8;
-        write_data_a = write_data + (dloop_length >> 1);
-        *write_data_a-- = *write_data;
-        write_data++;
-        write_data_b = write_data + (dloop_length >> 1);
-        read_end = data + gus_sample->loop_end;
-        do {
-            *write_data = (*read_data++);
-            *write_data |= ((*read_data++) ^ 0x80) << 8;
-            *write_data_a-- = *write_data;
-            *write_data_b++ = *write_data;
-            write_data++;
-        } while (read_data < read_end);
-
-        *write_data = (*read_data++);
-        *write_data |= ((*read_data++) ^ 0x80) << 8;
-        *write_data_b++ = *write_data;
-        read_end = data + gus_sample->data_length;
-        if (__builtin_expect((read_data != read_end), 1)) {
-            do {
-                *write_data_b = (*read_data++);
-                *write_data_b++ |= ((*read_data++) ^ 0x80) << 8;
-            } while (read_data < read_end);
-        }
-        gus_sample->loop_start += loop_length;
-        gus_sample->loop_end += dloop_length;
-        gus_sample->data_length = new_length;
-        gus_sample->modes ^= SAMPLE_PINGPONG;
-        gus_sample->loop_start >>= 1;
-        gus_sample->loop_end >>= 1;
-        gus_sample->data_length >>= 1;
-        return 0;
-    }
-
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 16bit unsigned reverse */
-static int convert_16ur(uint8_t *data, struct _sample *gus_sample) {
-    uint8_t *read_data = data;
-    uint8_t *read_end = data + gus_sample->data_length;
-    int16_t *write_data = NULL;
-    uint32_t tmp_loop = 0;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc(((gus_sample->data_length >> 1) + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data + (gus_sample->data_length >> 1) - 1;
-        do {
-            *write_data = *read_data++;
-            *write_data-- |= ((*read_data++) ^ 0x80) << 8;
-        } while (read_data < read_end);
-        tmp_loop = gus_sample->loop_end;
-        gus_sample->loop_end = gus_sample->data_length - gus_sample->loop_start;
-        gus_sample->loop_start = gus_sample->data_length - tmp_loop;
-        gus_sample->loop_fraction = ((gus_sample->loop_fraction & 0x0f) << 4)
-                | ((gus_sample->loop_fraction & 0xf0) >> 4);
-        gus_sample->loop_start >>= 1;
-        gus_sample->loop_end >>= 1;
-        gus_sample->data_length >>= 1;
-        gus_sample->modes ^= SAMPLE_REVERSE | SAMPLE_UNSIGNED;
-        return 0;
-    }
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
-}
-
-/* 16bit unsigned reverse ping pong */
-static int convert_16urp(uint8_t *data, struct _sample *gus_sample) {
-    uint32_t loop_length = gus_sample->loop_end
-            - gus_sample->loop_start;
-    uint32_t dloop_length = loop_length * 2;
-    uint32_t new_length = gus_sample->data_length + dloop_length;
-    uint8_t *read_data = data + gus_sample->data_length - 1;
-    uint8_t *read_end = data + gus_sample->loop_end;
-    int16_t *write_data = NULL;
-    int16_t *write_data_a = NULL;
-    int16_t *write_data_b = NULL;
-
-    SAMPLE_CONVERT_DEBUG(_WM_FUNCTION);
-    gus_sample->data = (int16_t *) calloc(((new_length >> 1) + 2), sizeof(int16_t));
-    if (__builtin_expect((gus_sample->data != NULL), 1)) {
-        write_data = gus_sample->data;
-        do {
-            *write_data = ((*read_data--) ^ 0x80) << 8;
-            *write_data++ |= *read_data--;
-        } while (read_data < read_end);
-
-        *write_data = ((*read_data--) ^ 0x80) << 8;
-        *write_data |= *read_data--;
-        write_data_a = write_data + (dloop_length >> 1);
-        *write_data_a-- = *write_data;
-        write_data++;
-        write_data_b = write_data + (dloop_length >> 1);
-        read_end = data + gus_sample->loop_start;
-        do {
-            *write_data = ((*read_data--) ^ 0x80) << 8;
-            *write_data |= *read_data--;
-            *write_data_a-- = *write_data;
-            *write_data_b++ = *write_data;
-            write_data++;
-        } while (read_data < read_end);
-
-        *write_data = ((*read_data--) ^ 0x80) << 8;
-        *write_data |= *read_data--;
-        *write_data_b++ = *write_data;
-        read_end = data - 1;
-        do {
-            *write_data_b = ((*read_data--) ^ 0x80) << 8;
-            *write_data_b++ |= *read_data--;
-        } while (read_data < read_end);
-        gus_sample->loop_start += loop_length;
-        gus_sample->loop_end += dloop_length;
-        gus_sample->data_length = new_length;
-        gus_sample->modes ^= SAMPLE_PINGPONG | SAMPLE_REVERSE | SAMPLE_UNSIGNED;
-        return 0;
-    }
-
-    _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
-    return -1;
 }
 
 /* sample loading */
@@ -703,24 +155,6 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
     struct _sample *first_gus_sample = NULL;
     uint32_t i = 0;
 
-    int (*do_convert[])(uint8_t *data, struct _sample *gus_sample) = {
-        convert_8s,
-        convert_16s,
-        convert_8u,
-        convert_16u,
-        convert_8sp,
-        convert_16sp,
-        convert_8up,
-        convert_16up,
-        convert_8sr,
-        convert_16sr,
-        convert_8ur,
-        convert_16ur,
-        convert_8srp,
-        convert_16srp,
-        convert_8urp,
-        convert_16urp
-    };
     uint32_t tmp_loop;
 
     WMIDI_UNUSED(fix_release);
@@ -758,29 +192,25 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
     no_of_samples = gus_patch[198];
     gus_ptr = 239;
     while (no_of_samples) {
-        uint32_t tmp_cnt;
+        uint32_t data_bytes, frames, unrolled_frames;
+        uint64_t inc_div;
+        struct _sample *new_sample = (struct _sample *) calloc(1, sizeof(struct _sample));
+        if (new_sample == NULL) {
+            _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
+            goto fail;
+        }
         if (first_gus_sample == NULL) {
-            first_gus_sample = (struct _sample *) malloc(sizeof(struct _sample));
-            gus_sample = first_gus_sample;
+            first_gus_sample = new_sample;
         } else {
-            gus_sample->next = (struct _sample *) malloc(sizeof(struct _sample));
-            gus_sample = gus_sample->next;
+            gus_sample->next = new_sample;
         }
-        if (gus_sample == NULL) {
-            _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, 0);
-            _WM_FreeBufferFile(gus_patch);
-            return NULL;
-        }
-
-        gus_sample->next = NULL;
+        gus_sample = new_sample;
 
         /* GHSA-c2fg-6v3f-77wq: guard the 96-byte sample header read below.
          * no_of_samples (file byte 198) is untrusted, so gus_ptr may already
          * be past the buffer on any iteration. */
         if (gus_ptr > gus_size || gus_size - gus_ptr < 96) {
-            _WM_GLOBAL_ERROR(WM_ERR_CORUPT, filename, 0);
-            _WM_FreeBufferFile(gus_patch);
-            return NULL;
+            goto corrupt;
         }
 
         gus_sample->loop_fraction = gus_patch[gus_ptr + 7];
@@ -811,9 +241,16 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
                                 | (gus_patch[gus_ptr + 31] <<  8)
                                 |  gus_patch[gus_ptr + 30];
 
-        /* This is done this way instead of ((freq * 1024) / rate) to avoid 32bit overflow. */
-        /* Result is 0.001% inaccurate */
-        gus_sample->inc_div = ((gus_sample->freq_root * 512) / gus_sample->rate) * 2;
+        if (gus_sample->rate == 0) {
+            goto corrupt;
+        }
+        /* (freq_root * 512 / rate) * 2 rather than freq_root * 1024 / rate keeps
+         * the rounding every existing patch was tuned with. */
+        inc_div = (((uint64_t)gus_sample->freq_root * 512) / gus_sample->rate) * 2;
+        if (inc_div == 0 || inc_div > UINT32_MAX) {
+            goto corrupt;
+        }
+        gus_sample->inc_div = (uint32_t)inc_div;
 
 #if 0
         /* We dont use this info at this time, kept in here for info */
@@ -843,18 +280,46 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
                             | ((gus_sample->loop_fraction & 0xf0) >> 4);
         }
 
-        /* GHSA-g5cc-5xv7-5f32: bounds-check header-supplied sizes so the sample
-         * converters cannot integer-overflow their calloc size or read past the
-         * source buffer. All 16 convert_* paths derive their allocation and
-         * write offsets from these three fields. Header-range guard above
-         * already ensures gus_ptr + 96 <= gus_size. */
-        if (gus_sample->data_length == 0
-            || gus_sample->data_length > gus_size - gus_ptr - 96
-            || gus_sample->loop_end > gus_sample->data_length
-            || gus_sample->data_length > (UINT32_MAX >> 10)) {
-            _WM_GLOBAL_ERROR(WM_ERR_CORUPT, filename, 0);
-            _WM_FreeBufferFile(gus_patch);
-            return NULL;
+        /* GHSA-g5cc-5xv7-5f32: the header-range guard above ensures
+         * gus_ptr + 96 <= gus_size. */
+        data_bytes = gus_sample->data_length;
+        if (data_bytes == 0
+            || data_bytes > gus_size - gus_ptr - 96
+            || gus_sample->loop_end > data_bytes) {
+            goto corrupt;
+        }
+
+        /* Mirror the loop for a reversed sample while the points still
+         * count bytes, so odd 16-bit points round as they always have. */
+        if (gus_sample->modes & SAMPLE_REVERSE) {
+            tmp_loop = gus_sample->loop_end;
+            gus_sample->loop_end = data_bytes - gus_sample->loop_start;
+            gus_sample->loop_start = data_bytes - tmp_loop;
+            gus_sample->loop_fraction = ((gus_sample->loop_fraction & 0x0f) << 4)
+                    | ((gus_sample->loop_fraction & 0xf0) >> 4);
+        }
+
+        /* From here on lengths and loop points count frames of the
+         * forward-playing output, not bytes. A trailing odd byte of a 16-bit
+         * sample is dropped. */
+        if (gus_sample->modes & SAMPLE_16BIT) {
+            frames = data_bytes >> 1;
+            gus_sample->loop_start >>= 1;
+            gus_sample->loop_end >>= 1;
+        } else {
+            frames = data_bytes;
+        }
+        if (gus_sample->loop_start == gus_sample->loop_end) {
+            gus_sample->modes &= ~SAMPLE_PINGPONG;
+        }
+        unrolled_frames = frames;
+        if (gus_sample->modes & SAMPLE_PINGPONG) {
+            uint64_t n = (uint64_t)frames + 2 * (uint64_t)(gus_sample->loop_end - gus_sample->loop_start);
+            unrolled_frames = (n > UINT32_MAX) ? UINT32_MAX : (uint32_t)n;
+        }
+        /* data_length and the loop points are stored as 22.10 fixed point. */
+        if (unrolled_frames > (UINT32_MAX >> 10)) {
+            goto corrupt;
         }
 
         /* All sorts of annoying things happen with pat files.
@@ -911,13 +376,9 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
                 / ((float) _WM_SampleRate * env_time_table[63]));
 
         gus_ptr += 96;
-        tmp_cnt = gus_sample->data_length;
 
-        if (do_convert[(((gus_sample->modes & 0x18) >> 1)
-                | (gus_sample->modes & 0x03))](&gus_patch[gus_ptr], gus_sample)
-                == -1) {
-            _WM_FreeBufferFile(gus_patch);
-            return NULL;
+        if (convert_gus_sample(&gus_patch[gus_ptr], data_bytes, gus_sample, frames) == -1) {
+            goto fail;
         }
 
         /*
@@ -943,18 +404,33 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
             gus_sample->note_off_decay = (uint32_t)samples_f;
 
         } else {
-            gus_sample->note_off_decay = gus_sample->data_length * _WM_SampleRate / gus_sample->rate;
+            uint64_t decay = (uint64_t)gus_sample->data_length * _WM_SampleRate / gus_sample->rate;
+            gus_sample->note_off_decay = (decay > UINT32_MAX) ? UINT32_MAX : (uint32_t)decay;
         }
 
-        gus_ptr += tmp_cnt;
+        gus_ptr += data_bytes;
         gus_sample->loop_start = (gus_sample->loop_start << 10)
                 | (((gus_sample->loop_fraction & 0x0f) << 10) / 16);
         gus_sample->loop_end = (gus_sample->loop_end << 10)
                 | (((gus_sample->loop_fraction & 0xf0) << 6) / 16);
+        if ((gus_sample->modes & SAMPLE_LOOP)
+                && gus_sample->loop_end <= gus_sample->loop_start) {
+            /* The mixer wraps with % loop_size: an empty or inverted loop
+             * would divide by zero or never wrap at all. */
+            gus_sample->modes &= ~SAMPLE_LOOP;
+            gus_sample->loop_end = gus_sample->loop_start;
+        }
         gus_sample->loop_size = gus_sample->loop_end - gus_sample->loop_start;
         gus_sample->data_length = gus_sample->data_length << 10;
         no_of_samples--;
     }
     _WM_FreeBufferFile(gus_patch);
     return first_gus_sample;
+
+corrupt:
+    _WM_GLOBAL_ERROR(WM_ERR_CORUPT, filename, 0);
+fail:
+    free_gus_samples(first_gus_sample);
+    _WM_FreeBufferFile(gus_patch);
+    return NULL;
 }
