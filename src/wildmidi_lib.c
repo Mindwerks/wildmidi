@@ -480,7 +480,7 @@ static int load_config(const char *config_file, const char *conf_dir) {
                 if (line_tokens) {
                     if (wm_strcasecmp(line_tokens[0], "dir") == 0) {
                         free(config_dir);
-                        if (!line_tokens[1]) {
+                        if (!line_tokens[1] || !line_tokens[1][0]) {
                             _WM_GLOBAL_ERROR(WM_ERR_INVALID_ARG, "(missing name in dir line)", 0);
                             WM_FreePatches();
                             free(line_tokens);
@@ -818,8 +818,8 @@ static int load_config(const char *config_file, const char *conf_dir) {
                                 }
                             } else if (wm_strncasecmp(line_tokens[token_count], "env_time", 8) == 0) {
                                 if ((!wm_isdigit(line_tokens[token_count][8])) ||
-                                    (!wm_isdigit(line_tokens[token_count][10])) ||
-                                    (line_tokens[token_count][9] != '=')) {
+                                    (line_tokens[token_count][9] != '=') ||
+                                    (!wm_isdigit(line_tokens[token_count][10]))) {
                                     _WM_DEBUG_MSG("%s: syntax error in patch line for %s", config_file, "env_time");
                                 } else {
                                     uint32_t env_no = atoi(&line_tokens[token_count][8]);
@@ -838,8 +838,8 @@ static int load_config(const char *config_file, const char *conf_dir) {
                                 }
                             } else if (wm_strncasecmp(line_tokens[token_count], "env_level", 9) == 0) {
                                 if ((!wm_isdigit(line_tokens[token_count][9])) ||
-                                    (!wm_isdigit(line_tokens[token_count][11])) ||
-                                    (line_tokens[token_count][10] != '=')) {
+                                    (line_tokens[token_count][10] != '=') ||
+                                    (!wm_isdigit(line_tokens[token_count][11]))) {
                                     _WM_DEBUG_MSG("%s: syntax error in patch line for %s", config_file, "env_level");
                                 } else {
                                     uint32_t env_no = atoi(&line_tokens[token_count][9]);
