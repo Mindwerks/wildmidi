@@ -23,6 +23,7 @@
 
 #include "config.h"
 
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -487,9 +488,37 @@ _end:   free(sysex_store);
  Type 2 midi files will have each original track play on the same track one
  after the other in the type 0 file.
  */
+/* The largest event body written below is 12 bytes (Roland reset SysEx, or a
+ * type 2 end of track plus the next MTrk header and its zero delta), and a
+ * delta never takes more than 5. Text events add their string and its VLQ.
+ * Returns 0 if the bound does not fit in 32 bits. */
+static uint32_t midi_output_size_bound(const struct _event *event) {
+    uint64_t size = 22 + 3;
+    do {
+        size += 12 + 5;
+        switch (event->evtype) {
+        case ev_meta_text:
+        case ev_meta_copyright:
+        case ev_meta_trackname:
+        case ev_meta_instrumentname:
+        case ev_meta_lyric:
+        case ev_meta_marker:
+        case ev_meta_cuepoint:
+            size += 5 + strlen(event->event_data.data.string);
+            break;
+        default:
+            break;
+        }
+        if (size > UINT32_MAX) return 0;
+        event++;
+    } while (event->evtype != ev_null);
+    return (uint32_t)size;
+}
+
 int
 _WM_Event2Midi(struct _mdi *mdi, uint8_t **out, uint32_t *outsize) {
     uint32_t out_ofs = 0;
+    uint32_t out_size;
     uint8_t running_event = 0;
     uint32_t divisions = 96;
     uint32_t tempo = 500000;
@@ -508,11 +537,16 @@ _WM_Event2Midi(struct _mdi *mdi, uint8_t **out, uint32_t *outsize) {
 
     samples_per_tick = _WM_GetSamplesPerTick(divisions, tempo);
 
-    /*
-     Note: This isn't accurate but will allow enough space for
-            events plus delta values.
-     */
-    (*out) = (uint8_t *) malloc (sizeof(uint8_t) * (mdi->event_count * 12));
+    out_size = midi_output_size_bound(mdi->events);
+    if (out_size == 0) {
+        _WM_GLOBAL_ERROR(WM_ERR_CONVERT, "(Too large to convert)", 0);
+        return -1;
+    }
+    (*out) = (uint8_t *) malloc(out_size);
+    if (*out == NULL) {
+        _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
+        return -1;
+    }
 
     /* Midi Header */
     (*out)[0] = 'M';
