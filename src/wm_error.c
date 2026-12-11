@@ -29,6 +29,13 @@
 #include <stdlib.h>
 #include "wm_error.h"
 
+/* Before VS2015 only the _-prefixed versions exist, and they leave the
+ * buffer unterminated when they truncate: the callers below terminate it. */
+#if defined(_MSC_VER) && (_MSC_VER < 1900)
+#define snprintf _snprintf
+#define vsnprintf _vsnprintf
+#endif
+
 void _WM_DEBUG_MSG(const char * wmfmt, ...) {
     va_list args;
     fprintf(stderr, "\r");
@@ -83,18 +90,18 @@ void _WM_GLOBAL_ERROR_INTERNAL(const char *func, int lne, int wmerno, const char
 
     if (error == 0) {
         if (wmfor == NULL) {
-            sprintf(errorstring,"Error (%s:%i) %s",
+            snprintf(errorstring, MAX_ERROR_LEN + 1, "Error (%s:%i) %s",
                     func, lne, errors[wmerno]);
         } else {
-            sprintf(errorstring,"Error (%s:%i) %s (%s)",
+            snprintf(errorstring, MAX_ERROR_LEN + 1, "Error (%s:%i) %s (%s)",
                     func, lne, wmfor, errors[wmerno]);
         }
     } else {
         if (wmfor == NULL) {
-            sprintf(errorstring,"System Error (%s:%i) %s : %s",
+            snprintf(errorstring, MAX_ERROR_LEN + 1, "System Error (%s:%i) %s : %s",
                     func, lne, errors[wmerno], strerror(error));
         } else {
-            sprintf(errorstring,"System Error (%s:%i) %s (%s) : %s",
+            snprintf(errorstring, MAX_ERROR_LEN + 1, "System Error (%s:%i) %s (%s) : %s",
                     func, lne, wmfor, errors[wmerno], strerror(error));
         }
     }
@@ -108,7 +115,7 @@ void _WM_ERROR_NEW(const char * wmfmt, ...) {
     va_list args;
     va_start(args, wmfmt);
     errorstring = (char *) malloc(MAX_ERROR_LEN+1);
-    vsprintf(errorstring, wmfmt, args);
+    vsnprintf(errorstring, MAX_ERROR_LEN + 1, wmfmt, args);
     va_end(args);
     errorstring[MAX_ERROR_LEN] = 0;
     _WM_Global_ErrorS = errorstring;
