@@ -69,3 +69,8 @@ ADD_EXECUTABLE(test_config_bounds test_config_bounds.c)
 TARGET_INCLUDE_DIRECTORIES(test_config_bounds PRIVATE ${CMAKE_SOURCE_DIR}/include)
 TARGET_LINK_LIBRARIES(test_config_bounds libwildmidi-static ${M_LIBRARY})
 ADD_TEST(NAME config_bounds COMMAND test_config_bounds)
+
+ADD_EXECUTABLE(test_converter_bounds test_converter_bounds.c)
+TARGET_INCLUDE_DIRECTORIES(test_converter_bounds PRIVATE ${CMAKE_SOURCE_DIR}/include)
+TARGET_LINK_LIBRARIES(test_converter_bounds libwildmidi-static ${M_LIBRARY})
+ADD_TEST(NAME converter_bounds COMMAND test_converter_bounds)

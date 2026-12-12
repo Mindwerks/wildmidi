@@ -60,6 +60,7 @@ typedef struct {
 struct xmi_ctx {
     const uint8_t *src, *src_ptr;
     uint32_t srcsize;
+    int read_past_src_end;
     uint32_t datastart;
     uint8_t *dst, *dst_ptr;
     uint32_t dstsize, dstrem;
@@ -83,38 +84,52 @@ static int ConvertEvent(struct xmi_ctx *ctx,
 static int32_t ConvertSystemMessage(struct xmi_ctx *ctx,
                 const int32_t time, const uint8_t status);
 static int32_t ConvertFiletoList(struct xmi_ctx *ctx);
-static uint32_t ConvertListToMTrk(struct xmi_ctx *ctx, midi_event *mlist);
+static int ConvertListToMTrk(struct xmi_ctx *ctx, midi_event *mlist);
 static int ParseXMI(struct xmi_ctx *ctx);
 static int ExtractTracks(struct xmi_ctx *ctx);
 static uint32_t ExtractTracksFromXmi(struct xmi_ctx *ctx);
 
+static uint32_t getsrcleft(struct xmi_ctx *ctx) {
+    return (ctx->srcsize - (uint32_t)(ctx->src_ptr - ctx->src));
+}
+
+/* The readers never move past the end of the source: reading there yields
+ * zeros and sets read_past_src_end, which fails the conversion. */
 static uint32_t read1(struct xmi_ctx *ctx)
 {
-    uint8_t b0;
-    b0 = *ctx->src_ptr++;
-    return (b0);
+    if (!getsrcleft(ctx)) {
+        ctx->read_past_src_end = 1;
+        return (0);
+    }
+    return (*ctx->src_ptr++);
 }
 
 static uint32_t read2(struct xmi_ctx *ctx)
 {
-    uint8_t b0, b1;
-    b0 = *ctx->src_ptr++;
-    b1 = *ctx->src_ptr++;
+    uint32_t b0, b1;
+    b0 = read1(ctx);
+    b1 = read1(ctx);
     return (b0 + (b1 << 8));
 }
 
 static uint32_t read4(struct xmi_ctx *ctx)
 {
-    uint8_t b0, b1, b2, b3;
-    b3 = *ctx->src_ptr++;
-    b2 = *ctx->src_ptr++;
-    b1 = *ctx->src_ptr++;
-    b0 = *ctx->src_ptr++;
+    uint32_t b0, b1, b2, b3;
+    b3 = read1(ctx);
+    b2 = read1(ctx);
+    b1 = read1(ctx);
+    b0 = read1(ctx);
     return (b0 + (b1<<8) + (b2<<16) + (b3<<24));
 }
 
 static void copy(struct xmi_ctx *ctx, char *b, uint32_t len)
 {
+    if (len > getsrcleft(ctx)) {
+        ctx->read_past_src_end = 1;
+        memset(b, 0, len);
+        ctx->src_ptr = ctx->src + ctx->srcsize;
+        return;
+    }
     memcpy(b, ctx->src_ptr, len);
     ctx->src_ptr += len;
 }
@@ -157,6 +172,8 @@ static void write4(struct xmi_ctx *ctx, uint32_t val)
 }
 
 static void seeksrc(struct xmi_ctx *ctx, uint32_t pos) {
+    if (pos > ctx->srcsize)
+        pos = ctx->srcsize;
     ctx->src_ptr = ctx->src + pos;
 }
 
@@ -167,8 +184,14 @@ static void seekdst(struct xmi_ctx *ctx, uint32_t pos) {
     ctx->dstrem = ctx->dstsize - pos;
 }
 
-static void skipsrc(struct xmi_ctx *ctx, int32_t pos) {
-    ctx->src_ptr += pos;
+static void skipsrc(struct xmi_ctx *ctx, uint32_t len) {
+    if (len > getsrcleft(ctx))
+        len = getsrcleft(ctx);
+    ctx->src_ptr += len;
+}
+
+static void unread1(struct xmi_ctx *ctx) {
+    ctx->src_ptr--;
 }
 
 static void skipdst(struct xmi_ctx *ctx, int32_t pos) {
@@ -530,8 +553,12 @@ int _WM_xmi2midi(const uint8_t *in, uint32_t insize,
     }
     write2(&ctx, division);
 
-    for (i = 0; i < ctx.info.tracks; i++)
-        ConvertListToMTrk(&ctx, ctx.events[i]);
+    for (i = 0; i < ctx.info.tracks; i++) {
+        if (ConvertListToMTrk(&ctx, ctx.events[i]) < 0) {
+            _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(track too long)", 0);
+            goto _end;
+        }
+    }
     *out = ctx.dst;
     *outsize = ctx.dstsize - ctx.dstrem;
     ret = 0;
@@ -632,7 +659,7 @@ static int GetVLQ2(struct xmi_ctx *ctx, uint32_t *quant) {
             break;
         data = read1(ctx);
         if (data & 0x80) {
-            skipsrc(ctx, -1);
+            unread1(ctx);
             break;
         }
         *quant += data;
@@ -642,7 +669,7 @@ static int GetVLQ2(struct xmi_ctx *ctx, uint32_t *quant) {
 }
 
 static int PutVLQ(struct xmi_ctx *ctx, uint32_t value) {
-    int32_t buffer;
+    uint32_t buffer;
     int i = 1, j;
     buffer = value & 0x7F;
     while (value >>= 7) {
@@ -704,7 +731,7 @@ static int ConvertEvent(struct xmi_ctx *ctx, const int32_t time,
     {
         if (ctx->convert_type == XMIDI_CONVERT_MT32_TO_GM)
         {
-            data = mt32asgm[data];
+            data = mt32asgm[data & 0x7F];
         }
         else if ((ctx->convert_type == XMIDI_CONVERT_GS127_TO_GS && ctx->bank127[status&0xF]) ||
             ctx->convert_type == XMIDI_CONVERT_MT32_TO_GS ||
@@ -713,6 +740,7 @@ static int ConvertEvent(struct xmi_ctx *ctx, const int32_t time,
             CreateNewEvent (ctx, time);
             ctx->current->status = 0xB0 | (status&0xF);
             ctx->current->data[0] = 0;
+            data &= 0x7F;
             ctx->current->data[1] = mt32asgs[data*2+1];
 
             data = mt32asgs[data*2];
@@ -779,6 +807,13 @@ static int32_t ConvertSystemMessage(struct xmi_ctx *ctx, const int32_t time,
 
     if (!ctx->current->len)
         return (i);
+
+    if (ctx->current->len > getsrcleft(ctx)) {
+        ctx->read_past_src_end = 1;
+        ctx->current->len = 0;
+        skipsrc(ctx, getsrcleft(ctx));
+        return (i);
+    }
 
     ctx->current->buffer = (uint8_t *) malloc(sizeof(uint8_t)*ctx->current->len);
     copy(ctx, (char *) ctx->current->buffer, ctx->current->len);
@@ -889,13 +924,15 @@ static int32_t ConvertFiletoList(struct xmi_ctx *ctx) {
             break;
         }
     }
+    if (ctx->read_past_src_end)
+        return (0);
     return ((tempo * 3) / 25000);
 }
 
 /* Converts and event list to a MTrk
  * Returns bytes of the array
  * buf can be NULL */
-static uint32_t ConvertListToMTrk(struct xmi_ctx *ctx, midi_event *mlist) {
+static int ConvertListToMTrk(struct xmi_ctx *ctx, midi_event *mlist) {
     int32_t time = 0;
     midi_event *event;
     uint32_t delta;
@@ -917,6 +954,8 @@ static uint32_t ConvertListToMTrk(struct xmi_ctx *ctx, midi_event *mlist) {
         delta = (event->time - time);
         time = event->time;
 
+        if (delta > 0x0FFFFFFF)
+            return (-1);
         i += PutVLQ(ctx, delta);
 
         if ((event->status != last_status) || (event->status >= 0xF0)) {
@@ -977,7 +1016,7 @@ static uint32_t ConvertListToMTrk(struct xmi_ctx *ctx, midi_event *mlist) {
     write4(ctx, i - 8);
     seekdst(ctx, cur_pos);
 
-    return (i);
+    return (0);
 }
 
 /* Assumes correct xmidi */
@@ -988,13 +1027,15 @@ static uint32_t ExtractTracksFromXmi(struct xmi_ctx *ctx) {
     int32_t begin;
     char buf[32];
 
-    while (getsrcpos(ctx) < getsrcsize(ctx) && num != ctx->info.tracks) {
+    while (getsrcleft(ctx) >= 8 && num != ctx->info.tracks) {
         /* Read first 4 bytes of name */
         copy(ctx, buf, 4);
         len = read4(ctx);
 
         /* Skip the FORM entries */
         if (!memcmp(buf, "FORM", 4)) {
+            if (getsrcleft(ctx) < 12)
+                break;
             skipsrc(ctx, 4);
             copy(ctx, buf, 4);
             len = read4(ctx);
@@ -1011,6 +1052,7 @@ static uint32_t ExtractTracksFromXmi(struct xmi_ctx *ctx) {
         /* Convert it */
         ppqn = ConvertFiletoList(ctx);
         if (!ppqn) {
+            DeleteEventList(ctx->list);
             _WM_GLOBAL_ERROR(WM_ERR_CORUPT, NULL, 0);
             break;
         }
