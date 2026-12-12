@@ -187,9 +187,10 @@ static uint32_t getdstpos(struct mus_ctx *ctx) {
 }
 
 /* writes a variable length integer to a buffer, and returns bytes written */
-static int32_t writevarlen(int32_t value, uint8_t *out)
+static int32_t writevarlen(uint32_t value, uint8_t *out)
 {
-    int32_t buffer, count = 0;
+    uint32_t buffer;
+    int32_t count = 0;
 
     buffer = value & 0x7f;
     while ((value >>= 7) > 0) {
@@ -210,6 +211,12 @@ static int32_t writevarlen(int32_t value, uint8_t *out)
     return (count);
 }
 
+/* the largest delta a 4-byte SMF variable length quantity can hold */
+#define MAX_VLQ 0x0FFFFFFF
+
+/* Running out of data mid-event ends the song, as in f_mus.c. */
+#define NEED_BYTES(n) do { if (in_end - cur < (n)) goto _song_end; } while (0)
+
 #define READ_INT16(b) ((b)[0] | ((b)[1] << 8))
 #define READ_INT32(b) ((uint32_t)(b)[0] | ((uint32_t)(b)[1] << 8) | ((uint32_t)(b)[2] << 16) | ((uint32_t)(b)[3] << 24))
 
@@ -218,7 +225,7 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
                  uint16_t frequency) {
     struct mus_ctx ctx;
     MUSHeader header;
-    const uint8_t *cur, *end;
+    const uint8_t *cur, *end, *in_end;
     uint32_t track_size_pos, begin_track_pos, current_pos;
     int32_t delta_time; /* Delta time for midi event */
     int temp, ret = -1;
@@ -308,6 +315,7 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
     /* get current position in source, and end of position */
     cur = in + header.scoreStart;
     end = cur + header.scoreLen;
+    in_end = in + insize;
 
     currentChannel = 0;
     delta_time = 0;
@@ -325,6 +333,10 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
         event = *cur++;
         channel = (event & 15);     /* current channel */
 
+        if (delta_time > MAX_VLQ) {
+            _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(delta time too large)", 0);
+            goto _end;
+        }
         /* write variable length delta time */
         out_local += writevarlen(delta_time, out_local);
 
@@ -344,13 +356,16 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
         switch ((event & 122) >> 4){
             case MUSEVENT_KEYOFF:
                 status |=  0x80;
+                NEED_BYTES(1);
                 bit1 = *cur++;
                 bit2 = 0x40;
                 break;
             case MUSEVENT_KEYON:
                 status |= 0x90;
+                NEED_BYTES(1);
                 bit1 = *cur & 127;
                 if (*cur++ & 128) { /* volume bit? */
+                    NEED_BYTES(1);
                     channel_volume[channelMap[channel]] = *cur++;
                     /* The maximum volume is 127, but it is encoded as
                        a byte. Some songs erroneously use values higher
@@ -364,21 +379,26 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
                 break;
             case MUSEVENT_PITCHWHEEL:
                 status |= 0xE0;
+                NEED_BYTES(1);
                 bit1 = (*cur & 1) >> 6;
                 bit2 = (*cur++ >> 1) & 127;
                 break;
             case MUSEVENT_CHANNELMODE:
                 status |= 0xB0;
+                NEED_BYTES(1);
                 if (*cur >= sizeof(midimap) / sizeof(midimap[0])) {
                     _WM_ERROR_NEW("%s:%i: can't map %u to midi",
                                   _WM_FUNCTION, __LINE__, *cur);
                     goto _end;
                 }
+                NEED_BYTES(2);
                 bit1 = midimap[*cur++];
                 bit2 = (*cur++ == 12) ? header.channels + 1 : 0x00;
                 break;
             case MUSEVENT_CONTROLLERCHANGE:
+                NEED_BYTES(1);
                 if (*cur == 0) {
+                    NEED_BYTES(2);
                     cur++;
                     status |= 0xC0;
                     bit1 = *cur++;
@@ -391,6 +411,7 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
                                       _WM_FUNCTION, __LINE__, *cur);
                         goto _end;
                     }
+                    NEED_BYTES(2);
                     bit1 = midimap[*cur++];
                     bit2 = *cur++;
                     /* The maximum volume is 127, but it is encoded as
@@ -437,14 +458,21 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
         if (event & 128) {
             delta_time = 0;
             do {
-                delta_time = (int32_t)
-                              ((delta_time * 128 + (*cur & 127)) * (140.0f / frequency));
+                float scaled;
+                NEED_BYTES(1);
+                if (delta_time > (INT32_MAX - 127) / 128) {
+                    delta_time = INT32_MAX;
+                    continue;
+                }
+                scaled = (delta_time * 128 + (*cur & 127)) * (140.0f / frequency);
+                delta_time = (scaled < 2147483648.0f) ? (int32_t)scaled : INT32_MAX;
             } while ((*cur++ & 128));
         } else {
             delta_time = 0;
         }
     }
 
+_song_end:
     /* write out track length */
     current_pos = getdstpos(&ctx);
     seekdst(&ctx, track_size_pos);
