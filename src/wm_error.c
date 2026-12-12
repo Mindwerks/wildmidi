@@ -118,6 +118,7 @@ void _WM_ERROR_NEW(const char * wmfmt, ...) {
     vsnprintf(errorstring, MAX_ERROR_LEN + 1, wmfmt, args);
     va_end(args);
     errorstring[MAX_ERROR_LEN] = 0;
+    free(_WM_Global_ErrorS);
     _WM_Global_ErrorS = errorstring;
     _WM_Global_ErrorI = WM_ERR_MAX;/* well, it's a custom error message */
 }
