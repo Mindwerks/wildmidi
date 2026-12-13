@@ -66,7 +66,6 @@ _WM_ParseNewMus(const uint8_t *mus_data, uint32_t mus_size) {
     uint8_t mus_prev_vol[] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     uint32_t setup_ret = 0;
     uint32_t mus_ticks = 0;
-    uint32_t sample_count = 0;
     float sample_count_f = 0;
     float sample_remainder = 0;
     uint16_t pitchbend_tmp = 0;
@@ -362,16 +361,8 @@ _WM_ParseNewMus(const uint8_t *mus_data, uint32_t mus_size) {
         } while (mus_data[mus_data_ofs - 1] & 0x80);
 
         sample_count_f = ((float)mus_ticks * samples_per_tick_f) + sample_remainder;
-        if (sample_count_f >= 4294967296.0f) {
-            sample_count = UINT32_MAX;
-            sample_remainder = 0;
-        } else {
-            sample_count = (uint32_t)sample_count_f;
-            sample_remainder = sample_count_f - (float)sample_count;
-        }
-
-        mus_mdi->events[mus_mdi->event_count - 1].samples_to_next = sample_count;
-        mus_mdi->extra_info.approx_total_samples += sample_count;
+        if (_WM_AddDelayToLastEvent(mus_mdi, sample_count_f, &sample_remainder) < 0)
+            goto _mus_end;
 
     } while (mus_data_ofs < mus_size);
 

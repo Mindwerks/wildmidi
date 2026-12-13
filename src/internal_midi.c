@@ -558,6 +558,25 @@ float _WM_GetSamplesPerTick(uint32_t divisions, uint32_t tempo) {
     return (samples_per_tick);
 }
 
+int _WM_AddDelayToLastEvent(struct _mdi *mdi, float sample_count_f,
+                            float *sample_remainder) {
+    uint32_t sample_count;
+
+    /* the song length is a uint32_t sample count, about 27 hours at 44.1kHz */
+    if (sample_count_f < 0.0f || sample_count_f >= 4294967296.0f) goto too_long;
+    sample_count = (uint32_t) sample_count_f;
+    if (sample_count > UINT32_MAX - mdi->extra_info.approx_total_samples) goto too_long;
+
+    *sample_remainder = sample_count_f - (float) sample_count;
+    mdi->events[mdi->event_count - 1].samples_to_next += sample_count;
+    mdi->extra_info.approx_total_samples += sample_count;
+    return (0);
+
+too_long:
+    _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(song too long)", 0);
+    return (-1);
+}
+
 /* returns 0 on success, -1 if the pool couldn't be grown. Callers must abort
    their write on -1, since events[event_count] is not valid to touch */
 static int _WM_CheckEventMemoryPool(struct _mdi *mdi) {

@@ -66,7 +66,6 @@ _WM_ParseNewHmp(const uint8_t *hmp_data, uint32_t hmp_size) {
     float tempo_f = 500000.0f;
     float samples_per_delta_f = 0;
 
-    uint32_t sample_count = 0;
     float sample_count_f = 0;
     float sample_remainder = 0;
 
@@ -297,11 +296,8 @@ _WM_ParseNewHmp(const uint8_t *hmp_data, uint32_t hmp_size) {
     subtract_delta = smallest_delta;
     sample_count_f = (((float) smallest_delta * samples_per_delta_f) + sample_remainder);
 
-    sample_count = (uint32_t) sample_count_f;
-    sample_remainder = sample_count_f - (float) sample_count;
-
-    hmp_mdi->events[hmp_mdi->event_count - 1].samples_to_next += sample_count;
-    hmp_mdi->extra_info.approx_total_samples += sample_count;
+    if (_WM_AddDelayToLastEvent(hmp_mdi, sample_count_f, &sample_remainder) < 0)
+        goto _hmp_end;
 
     while (end_of_chunks < hmp_chunks) {
         smallest_delta = 0;
@@ -408,11 +404,8 @@ _WM_ParseNewHmp(const uint8_t *hmp_data, uint32_t hmp_size) {
         subtract_delta = smallest_delta;
         sample_count_f= (((float) smallest_delta * samples_per_delta_f) + sample_remainder);
 
-        sample_count = (uint32_t) sample_count_f;
-        sample_remainder = sample_count_f - (float) sample_count;
-
-        hmp_mdi->events[hmp_mdi->event_count - 1].samples_to_next += sample_count;
-        hmp_mdi->extra_info.approx_total_samples += sample_count;
+        if (_WM_AddDelayToLastEvent(hmp_mdi, sample_count_f, &sample_remainder) < 0)
+            goto _hmp_end;
 
         /* DEBUG */
         /* fprintf(stderr,"DEBUG: Sample Count %u\r\n",sample_count); */

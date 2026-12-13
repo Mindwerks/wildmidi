@@ -48,7 +48,6 @@ struct _mdi *_WM_ParseNewXmi(const uint8_t *xmi_data, uint32_t xmi_size) {
     uint32_t xmi_evntlen = 0;
     uint32_t xmi_divisions = 60;
     uint32_t xmi_tempo = 500000;
-    uint32_t xmi_sample_count = 0;
     float xmi_sample_count_f = 0;
     float xmi_sample_remainder = 0;
     float xmi_samples_per_delta_f = 0;
@@ -300,11 +299,8 @@ struct _mdi *_WM_ParseNewXmi(const uint8_t *xmi_data, uint32_t xmi_size) {
 
                             xmi_sample_count_f= (((float) xmi_tmpdata * xmi_samples_per_delta_f) + xmi_sample_remainder);
 
-                            xmi_sample_count = (uint32_t) xmi_sample_count_f;
-                            xmi_sample_remainder = xmi_sample_count_f - (float) xmi_sample_count;
-
-                            xmi_mdi->events[xmi_mdi->event_count - 1].samples_to_next += xmi_sample_count;
-                            xmi_mdi->extra_info.approx_total_samples += xmi_sample_count;
+                            if (_WM_AddDelayToLastEvent(xmi_mdi, xmi_sample_count_f, &xmi_sample_remainder) < 0)
+                                goto _xmi_end;
 
                             xmi_lowestdelta = 0;
 
