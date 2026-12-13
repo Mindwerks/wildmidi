@@ -2583,7 +2583,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                      SMPTE Offset
                      We only setting this up here for WM_Event2Midi function
                      */
-                    midi_setup_smpteoffset(mdi, ((event_data[3] << 24) + (event_data[4] << 16) + (event_data[5] << 8) + event_data[6]));
+                    midi_setup_smpteoffset(mdi, (((uint32_t)event_data[3] << 24) + (event_data[4] << 16) + (event_data[5] << 8) + event_data[6]));
 
                     /*
                      Because this has 5 bytes of data we gonna "hack" it a little
@@ -2597,7 +2597,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                      We only setting this up here for WM_Event2Midi function
                      */
                     if (input_length < 6) goto shortbuf;
-                    midi_setup_timesignature(mdi, ((event_data[2] << 24) + (event_data[3] << 16) + (event_data[4] << 8) + event_data[5]));
+                    midi_setup_timesignature(mdi, (((uint32_t)event_data[2] << 24) + (event_data[3] << 16) + (event_data[4] << 8) + event_data[5]));
                     ret_cnt += 6;
                 } else if ((event_data[0] == 0x59) && (event_data[1] == 0x02)) {
                     /*

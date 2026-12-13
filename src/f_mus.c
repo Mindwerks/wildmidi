@@ -362,8 +362,13 @@ _WM_ParseNewMus(const uint8_t *mus_data, uint32_t mus_size) {
         } while (mus_data[mus_data_ofs - 1] & 0x80);
 
         sample_count_f = ((float)mus_ticks * samples_per_tick_f) + sample_remainder;
-        sample_count = (uint32_t)sample_count_f;
-        sample_remainder = sample_count_f - (float)sample_count;
+        if (sample_count_f >= 4294967296.0f) {
+            sample_count = UINT32_MAX;
+            sample_remainder = 0;
+        } else {
+            sample_count = (uint32_t)sample_count_f;
+            sample_remainder = sample_count_f - (float)sample_count;
+        }
 
         mus_mdi->events[mus_mdi->event_count - 1].samples_to_next = sample_count;
         mus_mdi->extra_info.approx_total_samples += sample_count;
