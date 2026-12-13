@@ -42,6 +42,8 @@ static const uint8_t mus_event_eof[] = { MUS_HDR(4), 0x90,0x3c, 0x05, 0x00 };
 static const uint8_t mus_volume_eof[] = { MUS_HDR(4), 0x90,0x3c, 0x05, 0x10,0xbc };
 /* a delay whose VLQ never terminates */
 static const uint8_t mus_delay_eof[] = { MUS_HDR(4), 0x80,0x3c, 0xff,0xff };
+/* an end event, then a note off cut off by the end of the file */
+static const uint8_t mus_end_then_eof[] = { MUS_HDR(4), 0x10,0x3c, 0x60, 0x00 };
 
 /* XDIR/CAT/FORM XMID headers around one EVNT chunk of evlen bytes */
 #define XMI_HDR(tracks, evlen) \
@@ -86,6 +88,18 @@ static int xmi(const uint8_t *data, uint32_t size, uint32_t convert_type) {
     return ret;
 }
 
+static const uint8_t eot[] = { 0xff, 0x2f, 0x00 };
+
+/* the track ends in exactly one End-of-Track */
+static int ends_once(const uint8_t *mid, uint32_t size) {
+    uint32_t i, n = 0;
+    for (i = 0; i + 3 <= size; i++) {
+        if (!memcmp(mid + i, eot, 3))
+            n++;
+    }
+    return (n == 1 && size >= 3 && !memcmp(mid + size - 3, eot, 3));
+}
+
 static int contains(const uint8_t *hay, uint32_t haylen,
                     const uint8_t *needle, uint32_t len) {
     uint32_t i;
@@ -111,11 +125,18 @@ int main(void) {
     assert(contains(mid, size, long_delta, sizeof(long_delta)));
     free(mid);
 
+    /* running out of data ends the song with an End-of-Track */
     assert(MUS(mus_event_eof, &mid, &size) == 0);
+    assert(ends_once(mid, size));
     free(mid);
     assert(MUS(mus_volume_eof, &mid, &size) == 0);
+    assert(ends_once(mid, size));
     free(mid);
     assert(MUS(mus_delay_eof, &mid, &size) == 0);
+    assert(ends_once(mid, size));
+    free(mid);
+    assert(MUS(mus_end_then_eof, &mid, &size) == 0);
+    assert(ends_once(mid, size));
     free(mid);
 
     assert(XMI(xmi_sysex_long, XMIDI_CONVERT_NOCONVERSION) == -1);

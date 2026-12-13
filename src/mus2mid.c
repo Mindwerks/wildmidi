@@ -232,6 +232,7 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
     int channel_volume[MIDI_MAXCHANNELS];
     int channelMap[MIDI_MAXCHANNELS];
     int currentChannel;
+    int track_ended = 0;
 
     if (insize < MUS_HEADERSIZE) {
         _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(too short)", 0);
@@ -454,6 +455,7 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
             ctx.dst_ptr += out_local - temp_buffer;
             ctx.dstrem -= out_local - temp_buffer;
         }
+        track_ended = (status == 0xff);
 
         if (event & 128) {
             delta_time = 0;
@@ -473,6 +475,14 @@ int _WM_mus2midi(const uint8_t *in, uint32_t insize,
     }
 
 _song_end:
+    /* a score cut short, or without an end event, still gets an End-of-Track */
+    if (!track_ended) {
+        write1(&ctx, 0x00);
+        write1(&ctx, 0xff);
+        write1(&ctx, 0x2f);
+        write1(&ctx, 0x00);
+    }
+
     /* write out track length */
     current_pos = getdstpos(&ctx);
     seekdst(&ctx, track_size_pos);
