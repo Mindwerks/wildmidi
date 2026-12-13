@@ -61,10 +61,13 @@ static void long_error_text_is_truncated(void) {
     char name[3001];
     memset(name, 'n', sizeof(name) - 1);
     name[sizeof(name) - 1] = 0;
+    /* the cause comes before the name, so truncating the name keeps it */
     _WM_GLOBAL_ERROR(WM_ERR_STAT, name, ENOENT);
     assert(strlen(_WM_Global_ErrorS) == 255);
+    assert(strstr(_WM_Global_ErrorS, strerror(ENOENT)) != NULL);
     _WM_GLOBAL_ERROR(WM_ERR_CORUPT, name, 0);
     assert(strlen(_WM_Global_ErrorS) == 255);
+    assert(strstr(_WM_Global_ErrorS, "File corrupt") != NULL);
     free(_WM_Global_ErrorS);
     _WM_Global_ErrorS = NULL;
     _WM_ERROR_NEW("%s", name);
