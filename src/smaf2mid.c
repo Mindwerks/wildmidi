@@ -976,7 +976,8 @@ static int decode_handyphone(struct hp_events *e, const uint8_t *seq,
 /* Emit the sorted HandyPhone event list into ctx as MIDI delta events. */
 static void hp_emit(struct smaf_ctx *ctx, struct hp_events *e) {
     uint32_t i;
-    qsort(e->ev, e->count, sizeof(struct hp_event), hp_cmp);
+    if (e->count)
+        qsort(e->ev, e->count, sizeof(struct hp_event), hp_cmp);
     for (i = 0; i < e->count; i++) {
         write_event(ctx, e->ev[i].at_ms, e->ev[i].status,
                     e->ev[i].d1, e->ev[i].d2, e->ev[i].have_d2);
