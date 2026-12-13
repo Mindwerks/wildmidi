@@ -64,7 +64,6 @@ _WM_ParseNewHmi(const uint8_t *hmi_data, uint32_t hmi_size) {
     uint32_t smallest_delta = 0;
     uint32_t subtract_delta = 0;
 
-    uint32_t sample_count = 0;
     float sample_count_f = 0;
     float sample_remainder = 0;
 
@@ -228,11 +227,8 @@ _WM_ParseNewHmi(const uint8_t *hmi_data, uint32_t hmi_size) {
     subtract_delta = smallest_delta;
     sample_count_f= (((float) smallest_delta * samples_per_delta_f) + sample_remainder);
 
-    sample_count = (uint32_t) sample_count_f;
-    sample_remainder = sample_count_f - (float) sample_count;
-
-    hmi_mdi->events[hmi_mdi->event_count - 1].samples_to_next += sample_count;
-    hmi_mdi->extra_info.approx_total_samples += sample_count;
+    if (_WM_AddDelayToLastEvent(hmi_mdi, sample_count_f, &sample_remainder) < 0)
+        goto _hmi_end;
 
     while (hmi_tracks_ended < hmi_track_cnt) {
         smallest_delta = 0;
@@ -418,11 +414,8 @@ _WM_ParseNewHmi(const uint8_t *hmi_data, uint32_t hmi_size) {
         subtract_delta = smallest_delta;
         sample_count_f= (((float) smallest_delta * samples_per_delta_f) + sample_remainder);
 
-        sample_count = (uint32_t) sample_count_f;
-        sample_remainder = sample_count_f - (float) sample_count;
-
-        hmi_mdi->events[hmi_mdi->event_count - 1].samples_to_next += sample_count;
-        hmi_mdi->extra_info.approx_total_samples += sample_count;
+        if (_WM_AddDelayToLastEvent(hmi_mdi, sample_count_f, &sample_remainder) < 0)
+            goto _hmi_end;
     }
 
     if ((hmi_mdi->reverb = _WM_init_reverb(_WM_SampleRate, _WM_reverb_room_width, _WM_reverb_room_length, _WM_reverb_listen_posx, _WM_reverb_listen_posy)) == NULL) {

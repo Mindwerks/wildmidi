@@ -37,10 +37,6 @@
 #include "reverb.h"
 #include "sample.h"
 
-/* Smallest float that does NOT fit in a uint32_t (2^32); used to reject an
- * out-of-range sample count before the float->uint32 conversion. */
-#define WM_TWO_TO_32_F 4294967296.0f
-
 struct _mdi *
 _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
     struct _mdi *mdi;
@@ -56,7 +52,6 @@ _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
     uint32_t tempo = 500000;
     float samples_per_delta_f = 0;
 
-    uint32_t sample_count = 0;
     float sample_count_f = 0;
     float sample_remainder = 0;
     uint8_t *sysex_store = NULL;
@@ -257,11 +252,8 @@ _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
 
     subtract_delta = smallest_delta;
     sample_count_f = (((float) smallest_delta * samples_per_delta_f) + sample_remainder);
-    if (sample_count_f < 0.0f || sample_count_f >= WM_TWO_TO_32_F) { _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "sample count out of range", 0); goto _end; } sample_count = (uint32_t) sample_count_f;
-    sample_remainder = sample_count_f - (float) sample_count;
-
-    mdi->events[mdi->event_count - 1].samples_to_next += sample_count;
-    mdi->extra_info.approx_total_samples += sample_count;
+    if (_WM_AddDelayToLastEvent(mdi, sample_count_f, &sample_remainder) < 0)
+        goto _end;
 
     /*
      * Handle type 0 & 2 the same, but type 1 differently
@@ -362,11 +354,8 @@ _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
             subtract_delta = smallest_delta;
             sample_count_f = (((float) smallest_delta * samples_per_delta_f)
                               + sample_remainder);
-            if (sample_count_f < 0.0f || sample_count_f >= WM_TWO_TO_32_F) { _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "sample count out of range", 0); goto _end; } sample_count = (uint32_t) sample_count_f;
-            sample_remainder = sample_count_f - (float) sample_count;
-
-            mdi->events[mdi->event_count - 1].samples_to_next += sample_count;
-            mdi->extra_info.approx_total_samples += sample_count;
+            if (_WM_AddDelayToLastEvent(mdi, sample_count_f, &sample_remainder) < 0)
+                goto _end;
         }
     } else {
         /* Type 0 & 2 */
@@ -435,10 +424,8 @@ _WM_ParseNewMidi(const uint8_t *midi_data, uint32_t midi_size) {
                 }
                 sample_count_f = (((float) track_delta[i] * samples_per_delta_f)
                                   + sample_remainder);
-                if (sample_count_f < 0.0f || sample_count_f >= WM_TWO_TO_32_F) { _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "sample count out of range", 0); goto _end; } sample_count = (uint32_t) sample_count_f;
-                sample_remainder = sample_count_f - (float) sample_count;
-                mdi->events[mdi->event_count - 1].samples_to_next += sample_count;
-                mdi->extra_info.approx_total_samples += sample_count;
+                if (_WM_AddDelayToLastEvent(mdi, sample_count_f, &sample_remainder) < 0)
+                    goto _end;
             NEXT_TRACK2:
                 smallest_delta = track_delta[i]; /* Added just to keep Xcode happy */
                 WMIDI_UNUSED(smallest_delta); /* Added to just keep clang happy */

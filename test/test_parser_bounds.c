@@ -13,7 +13,10 @@
  * GHSA-fwqg-wj77-pwv6: MIDI delta-time and meta/SysEx length VLQs that run to
  * the end of the track, a running-status note on missing its velocity, and a
  * Roland SysEx too short for its checksum loop, and a type-1 track whose
- * apparent trailing EOT is really an event payload. */
+ * apparent trailing EOT is really an event payload.
+ * MUS delays that overflow the uint32_t song length, alone or added up, and a
+ * delay after an event that sets up nothing, which used to replace the
+ * previous event's delay. */
 #undef NDEBUG /* the asserts are the test; keep them in a Release build */
 #include <assert.h>
 #include <stdint.h>
@@ -55,6 +58,24 @@ static const uint8_t mus_tick_vlq[] = {
 static const uint8_t mus_ok[] = {
     'M','U','S',0x1a, 6,0, 16,0, 1,0,
     0,0, 0,0, 0,0, 0x90,0x3c, 0x0a, 0x60, 0,0
+};
+
+/* a 2^28 - 1 tick delay: more samples than the uint32_t song length holds */
+static const uint8_t mus_huge_delay[] = {
+    'M','U','S',0x1a, 8,0, 16,0, 1,0,
+    0,0, 0,0, 0,0, 0x90,0x3c, 0xff,0xff,0xff,0x7f, 0x60, 0,0
+};
+/* two 2^24 - 1 tick delays: each fits, together they pass 2^32 samples */
+static const uint8_t mus_long_song[] = {
+    'M','U','S',0x1a, 13,0, 16,0, 1,0,
+    0,0, 0,0, 0,0, 0x90,0x3c, 0x87,0xff,0xff,0x7f,
+    0x80,0x3c, 0x87,0xff,0xff,0x7f, 0x60, 0,0
+};
+/* a delay after an event that sets up nothing (type 5) adds to the previous
+ * event's delay rather than replacing it */
+static const uint8_t mus_skipped_event[] = {
+    'M','U','S',0x1a, 6,0, 16,0, 1,0,
+    0,0, 0,0, 0,0, 0x90,0x3c, 0x0a, 0xd0, 0x0a, 0x60, 0,0
 };
 
 /* MThd, type 0 or 1, one track, 96 ppqn; track bytes follow */
@@ -231,6 +252,19 @@ int main(void) {
 
     mdi = parse(_WM_ParseNewMus, mus_ok, sizeof(mus_ok));
     assert(mdi != NULL);
+    _WM_freeMDI(mdi);
+
+    assert(parse(_WM_ParseNewMus, mus_huge_delay, sizeof(mus_huge_delay)) == NULL);
+    assert(parse(_WM_ParseNewMus, mus_long_song, sizeof(mus_long_song)) == NULL);
+
+    mdi = parse(_WM_ParseNewMus, mus_skipped_event, sizeof(mus_skipped_event));
+    assert(mdi != NULL);
+    {
+        uint32_t i, delays = 0;
+        for (i = 0; i < mdi->event_count; i++)
+            delays += mdi->events[i].samples_to_next;
+        assert(delays == mdi->extra_info.approx_total_samples);
+    }
     _WM_freeMDI(mdi);
     return 0;
 }

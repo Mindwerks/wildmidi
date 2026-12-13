@@ -289,6 +289,8 @@ extern void _WM_do_note_off_extra(struct _note *nte);
 /* extern void _WM_DynamicVolumeAdjust(struct _mdi *mdi, int32_t *tmp_buffer, uint32_t buffer_used);*/
 extern void _WM_AdjustChannelVolumes(struct _mdi *mdi, uint8_t ch);
 extern float _WM_GetSamplesPerTick(uint32_t divisions, uint32_t tempo);
+extern int _WM_AddDelayToLastEvent(struct _mdi *mdi, float sample_count_f,
+                                   float *sample_remainder);
 
 #endif /* __INTERNAL_MIDI_H */
 
