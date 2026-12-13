@@ -94,15 +94,15 @@ void _WM_GLOBAL_ERROR_INTERNAL(const char *func, int lne, int wmerno, const char
                     func, lne, errors[wmerno]);
         } else {
             snprintf(errorstring, MAX_ERROR_LEN + 1, "Error (%s:%i) %s (%s)",
-                    func, lne, wmfor, errors[wmerno]);
+                    func, lne, errors[wmerno], wmfor);
         }
     } else {
         if (wmfor == NULL) {
             snprintf(errorstring, MAX_ERROR_LEN + 1, "System Error (%s:%i) %s : %s",
                     func, lne, errors[wmerno], strerror(error));
         } else {
-            snprintf(errorstring, MAX_ERROR_LEN + 1, "System Error (%s:%i) %s (%s) : %s",
-                    func, lne, wmfor, errors[wmerno], strerror(error));
+            snprintf(errorstring, MAX_ERROR_LEN + 1, "System Error (%s:%i) %s : %s (%s)",
+                    func, lne, errors[wmerno], strerror(error), wmfor);
         }
     }
 
