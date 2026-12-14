@@ -193,7 +193,6 @@ static int convert_8srp(uint8_t *data, struct _sample *gus_sample) {
         read_end = data - 1;
         while (read_data != read_end) {
             *write_data_b++ = (*read_data--) << 8;
-            write_data_b++;
         }
         gus_sample->loop_start += loop_length;
         gus_sample->loop_end += dloop_length;
