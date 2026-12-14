@@ -1705,13 +1705,13 @@ WM_SYMBOL int WildMidi_ConvertBufferToMidi (const uint8_t *in, uint32_t insize,
         return (ret);
     }
 
-    if (!memcmp(in, "FORM", 4)) {
+    if (insize >= 4 && !memcmp(in, "FORM", 4)) {
         if (_WM_xmi2midi(in, insize, out, outsize,
                 _cvt_get_option(WM_CO_XMI_TYPE)) < 0) {
             return (-1);
         }
     }
-    else if (!memcmp(in, "MUS", 3)) {
+    else if (insize >= 3 && !memcmp(in, "MUS", 3)) {
         if (_WM_mus2midi(in, insize, out, outsize,
                 _cvt_get_option(WM_CO_FREQUENCY)) < 0) {
             return (-1);
@@ -1732,7 +1732,7 @@ WM_SYMBOL int WildMidi_ConvertBufferToMidi (const uint8_t *in, uint32_t insize,
             return (-1);
         }
     }
-    else if (!memcmp(in, "MThd", 4)) {
+    else if (insize >= 4 && !memcmp(in, "MThd", 4)) {
         _WM_GLOBAL_ERROR(0, "Already a midi file", 0);
         return (-1);
     }
