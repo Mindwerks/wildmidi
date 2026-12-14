@@ -698,6 +698,15 @@ static int convert_16urp(uint8_t *data, struct _sample *gus_sample) {
 
 /* sample loading */
 
+static void free_samples(struct _sample *sample) {
+    while (sample != NULL) {
+        struct _sample *next = sample->next;
+        free(sample->data);
+        free(sample);
+        sample = next;
+    }
+}
+
 struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
     uint8_t *gus_patch;
     uint32_t gus_size;
@@ -778,12 +787,14 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
         }
 
         gus_sample->next = NULL;
+        gus_sample->data = NULL;
 
         /* GHSA-c2fg-6v3f-77wq: guard the 96-byte sample header read below.
          * no_of_samples (file byte 198) is untrusted, so gus_ptr may already
          * be past the buffer on any iteration. */
         if (gus_ptr > gus_size || gus_size - gus_ptr < 96) {
             _WM_GLOBAL_ERROR(WM_ERR_CORUPT, filename, 0);
+            free_samples(first_gus_sample);
             _WM_FreeBufferFile(gus_patch);
             return NULL;
         }
@@ -818,6 +829,7 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
 
         if (gus_sample->rate == 0) {
             _WM_GLOBAL_ERROR(WM_ERR_CORUPT, filename, 0);
+            free_samples(first_gus_sample);
             _WM_FreeBufferFile(gus_patch);
             return NULL;
         }
@@ -872,6 +884,7 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
             || gus_sample->loop_end > gus_sample->data_length
             || gus_sample->data_length > (UINT32_MAX >> 10)) {
             _WM_GLOBAL_ERROR(WM_ERR_CORUPT, filename, 0);
+            free_samples(first_gus_sample);
             _WM_FreeBufferFile(gus_patch);
             return NULL;
         }
