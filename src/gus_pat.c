@@ -105,12 +105,12 @@ static int convert_8sp(uint8_t *data, struct _sample *gus_sample) {
         write_data++;
         write_data_b = write_data + dloop_length;
         read_end = data + gus_sample->loop_end;
-        do {
+        while (read_data != read_end) {
             *write_data = (*read_data++) << 8;
             *write_data_a-- = *write_data;
             *write_data_b++ = *write_data;
             write_data++;
-        } while (read_data != read_end);
+        }
 
         *write_data = (*read_data++ << 8);
         *write_data_b++ = *write_data;
@@ -171,9 +171,9 @@ static int convert_8srp(uint8_t *data, struct _sample *gus_sample) {
     gus_sample->data = (int16_t *) calloc((new_length + 2), sizeof(int16_t));
     if (__builtin_expect((gus_sample->data != NULL), 1)) {
         write_data = gus_sample->data;
-        do {
+        while (read_data != read_end) {
             *write_data++ = (*read_data--) << 8;
-        } while (read_data != read_end);
+        }
 
         *write_data = (*read_data-- << 8);
         write_data_a = write_data + dloop_length;
@@ -181,20 +181,20 @@ static int convert_8srp(uint8_t *data, struct _sample *gus_sample) {
         write_data++;
         write_data_b = write_data + dloop_length;
         read_end = data + gus_sample->loop_start;
-        do {
+        while (read_data != read_end) {
             *write_data = (*read_data--) << 8;
             *write_data_a-- = *write_data;
             *write_data_b++ = *write_data;
             write_data++;
-        } while (read_data != read_end);
+        }
 
         *write_data = (*read_data-- << 8);
         *write_data_b++ = *write_data;
         read_end = data - 1;
-        do {
+        while (read_data != read_end) {
             *write_data_b++ = (*read_data--) << 8;
             write_data_b++;
-        } while (read_data != read_end);
+        }
         gus_sample->loop_start += loop_length;
         gus_sample->loop_end += dloop_length;
         gus_sample->data_length = new_length;
@@ -252,12 +252,12 @@ static int convert_8up(uint8_t *data, struct _sample *gus_sample) {
         write_data++;
         write_data_b = write_data + dloop_length;
         read_end = data + gus_sample->loop_end;
-        do {
+        while (read_data != read_end) {
             *write_data = ((*read_data++) ^ 0x80) << 8;
             *write_data_a-- = *write_data;
             *write_data_b++ = *write_data;
             write_data++;
-        } while (read_data != read_end);
+        }
 
         *write_data = ((*read_data++) ^ 0x80) << 8;
         *write_data_b++ = *write_data;
@@ -319,9 +319,9 @@ static int convert_8urp(uint8_t *data, struct _sample *gus_sample) {
     gus_sample->data = (int16_t *) calloc((new_length + 2), sizeof(int16_t));
     if (__builtin_expect((gus_sample->data != NULL), 1)) {
         write_data = gus_sample->data;
-        do {
+        while (read_data != read_end) {
             *write_data++ = ((*read_data--) ^ 0x80) << 8;
-        } while (read_data != read_end);
+        }
 
         *write_data = ((*read_data--) ^ 0x80) << 8;
         write_data_a = write_data + dloop_length;
@@ -329,19 +329,19 @@ static int convert_8urp(uint8_t *data, struct _sample *gus_sample) {
         write_data++;
         write_data_b = write_data + dloop_length;
         read_end = data + gus_sample->loop_start;
-        do {
+        while (read_data != read_end) {
             *write_data = ((*read_data--) ^ 0x80) << 8;
             *write_data_a-- = *write_data;
             *write_data_b++ = *write_data;
             write_data++;
-        } while (read_data != read_end);
+        }
 
         *write_data = ((*read_data--) ^ 0x80) << 8;
         *write_data_b++ = *write_data;
         read_end = data - 1;
-        do {
+        while (read_data != read_end) {
             *write_data_b++ = ((*read_data--) ^ 0x80) << 8;
-        } while (read_data != read_end);
+        }
         gus_sample->loop_start += loop_length;
         gus_sample->loop_end += dloop_length;
         gus_sample->data_length = new_length;
@@ -393,10 +393,10 @@ static int convert_16sp(uint8_t *data, struct _sample *gus_sample) {
     gus_sample->data = (int16_t *) calloc(((new_length >> 1) + 2), sizeof(int16_t));
     if (__builtin_expect((gus_sample->data != NULL), 1)) {
         write_data = gus_sample->data;
-        do {
+        while (read_data < read_end) {
             *write_data = (*read_data++);
             *write_data++ |= (*read_data++) << 8;
-        } while (read_data < read_end);
+        }
 
         *write_data = (*read_data++);
         *write_data |= (*read_data++) << 8;
@@ -405,13 +405,13 @@ static int convert_16sp(uint8_t *data, struct _sample *gus_sample) {
         write_data++;
         write_data_b = write_data + (dloop_length >> 1);
         read_end = data + gus_sample->loop_end;
-        do {
+        while (read_data < read_end) {
             *write_data = (*read_data++);
             *write_data |= (*read_data++) << 8;
             *write_data_a-- = *write_data;
             *write_data_b++ = *write_data;
             write_data++;
-        } while (read_data < read_end);
+        }
 
         *write_data = *(read_data++);
         *write_data |= (*read_data++) << 8;
@@ -562,10 +562,10 @@ static int convert_16up(uint8_t *data, struct _sample *gus_sample) {
     gus_sample->data = (int16_t *) calloc(((new_length >> 1) + 2), sizeof(int16_t));
     if (__builtin_expect((gus_sample->data != NULL), 1)) {
         write_data = gus_sample->data;
-        do {
+        while (read_data < read_end) {
             *write_data = (*read_data++);
             *write_data++ |= ((*read_data++) ^ 0x80) << 8;
-        } while (read_data < read_end);
+        }
 
         *write_data = (*read_data++);
         *write_data |= ((*read_data++) ^ 0x80) << 8;
@@ -574,13 +574,13 @@ static int convert_16up(uint8_t *data, struct _sample *gus_sample) {
         write_data++;
         write_data_b = write_data + (dloop_length >> 1);
         read_end = data + gus_sample->loop_end;
-        do {
+        while (read_data < read_end) {
             *write_data = (*read_data++);
             *write_data |= ((*read_data++) ^ 0x80) << 8;
             *write_data_a-- = *write_data;
             *write_data_b++ = *write_data;
             write_data++;
-        } while (read_data < read_end);
+        }
 
         *write_data = (*read_data++);
         *write_data |= ((*read_data++) ^ 0x80) << 8;
