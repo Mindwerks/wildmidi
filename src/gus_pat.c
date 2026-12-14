@@ -816,6 +816,12 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
                                 | (gus_patch[gus_ptr + 31] <<  8)
                                 |  gus_patch[gus_ptr + 30];
 
+        if (gus_sample->rate == 0) {
+            _WM_GLOBAL_ERROR(WM_ERR_CORUPT, filename, 0);
+            _WM_FreeBufferFile(gus_patch);
+            return NULL;
+        }
+
         /* This is done this way instead of ((freq * 1024) / rate) to avoid 32bit overflow. */
         /* Result is 0.001% inaccurate */
         gus_sample->inc_div = ((gus_sample->freq_root * 512) / gus_sample->rate) * 2;
