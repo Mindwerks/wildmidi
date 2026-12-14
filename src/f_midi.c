@@ -497,7 +497,7 @@ static uint32_t midi_output_size_bound(const struct _event *event) {
         default:
             break;
         }
-        if (size > UINT32_MAX) return 0;
+        if (size > (uint64_t)UINT32_MAX) return 0;
         event++;
     } while (event->evtype != ev_null);
     return (uint32_t)size;
