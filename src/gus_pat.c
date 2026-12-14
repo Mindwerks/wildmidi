@@ -843,6 +843,14 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
                             | ((gus_sample->loop_fraction & 0xf0) >> 4);
         }
 
+        tmp_cnt = gus_sample->data_length;
+        if (gus_sample->modes & SAMPLE_16BIT) {
+            /* the 16-bit converters work on whole samples */
+            gus_sample->data_length &= ~1u;
+            gus_sample->loop_start &= ~1u;
+            gus_sample->loop_end &= ~1u;
+        }
+
         /* GHSA-g5cc-5xv7-5f32: bounds-check header-supplied sizes so the sample
          * converters cannot integer-overflow their calloc size or read past the
          * source buffer. All 16 convert_* paths derive their allocation and
@@ -911,7 +919,6 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
                 / ((float) _WM_SampleRate * env_time_table[63]));
 
         gus_ptr += 96;
-        tmp_cnt = gus_sample->data_length;
 
         if (do_convert[(((gus_sample->modes & 0x18) >> 1)
                 | (gus_sample->modes & 0x03))](&gus_patch[gus_ptr], gus_sample)
