@@ -514,6 +514,9 @@ static int convert_16srp(uint8_t *data, struct _sample *gus_sample) {
         gus_sample->loop_end += dloop_length;
         gus_sample->data_length = new_length;
         gus_sample->modes ^= SAMPLE_PINGPONG | SAMPLE_REVERSE;
+        gus_sample->loop_start >>= 1;
+        gus_sample->loop_end >>= 1;
+        gus_sample->data_length >>= 1;
         return 0;
     }
 
@@ -683,6 +686,9 @@ static int convert_16urp(uint8_t *data, struct _sample *gus_sample) {
         gus_sample->loop_end += dloop_length;
         gus_sample->data_length = new_length;
         gus_sample->modes ^= SAMPLE_PINGPONG | SAMPLE_REVERSE | SAMPLE_UNSIGNED;
+        gus_sample->loop_start >>= 1;
+        gus_sample->loop_end >>= 1;
+        gus_sample->data_length >>= 1;
         return 0;
     }
 
