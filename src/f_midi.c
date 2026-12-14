@@ -21,6 +21,7 @@
  * <http://www.gnu.org/licenses/>.
  */
 
+#define __STDC_LIMIT_MACROS
 #include "config.h"
 
 #include <errno.h>

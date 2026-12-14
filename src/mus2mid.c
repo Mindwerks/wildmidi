@@ -20,6 +20,7 @@
  * Boston, MA  02110-1301, USA.
  */
 
+#define __STDC_LIMIT_MACROS
 #include "config.h"
 
 #include <stddef.h>

@@ -23,6 +23,7 @@
 
 /* XMIDI Converter */
 
+#define __STDC_LIMIT_MACROS
 #include "config.h"
 
 #include <stddef.h>
