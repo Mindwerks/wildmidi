@@ -865,7 +865,10 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
             return NULL;
         }
 
-        if (gus_sample->loop_start == gus_sample->loop_end)
+        if ((gus_sample->modes & SAMPLE_PINGPONG)
+            && gus_sample->loop_end == gus_sample->data_length)
+            gus_sample->loop_end -= (gus_sample->modes & SAMPLE_16BIT) ? 2 : 1;
+        if (gus_sample->loop_start >= gus_sample->loop_end)
             gus_sample->modes &= ~(SAMPLE_LOOP | SAMPLE_PINGPONG);
 
         /* All sorts of annoying things happen with pat files.
