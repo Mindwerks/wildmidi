@@ -865,6 +865,9 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
             return NULL;
         }
 
+        if (gus_sample->loop_start == gus_sample->loop_end)
+            gus_sample->modes &= ~(SAMPLE_LOOP | SAMPLE_PINGPONG);
+
         /* All sorts of annoying things happen with pat files.
            One of them is that the sustained release time and
            normal release time gets mixed up because software got muddled */
