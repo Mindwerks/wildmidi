@@ -54,3 +54,8 @@ ADD_EXECUTABLE(test_gus_envelope test_gus_envelope.c)
 TARGET_INCLUDE_DIRECTORIES(test_gus_envelope PRIVATE ${CMAKE_SOURCE_DIR}/include)
 TARGET_LINK_LIBRARIES(test_gus_envelope libwildmidi-static ${M_LIBRARY})
 ADD_TEST(NAME gus_envelope COMMAND test_gus_envelope)
+
+ADD_EXECUTABLE(test_gus_convert test_gus_convert.c)
+TARGET_INCLUDE_DIRECTORIES(test_gus_convert PRIVATE ${CMAKE_SOURCE_DIR}/include)
+TARGET_LINK_LIBRARIES(test_gus_convert libwildmidi-static ${M_LIBRARY})
+ADD_TEST(NAME gus_convert COMMAND test_gus_convert)
