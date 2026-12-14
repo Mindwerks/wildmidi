@@ -247,7 +247,7 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
         /* (freq_root * 512 / rate) * 2 rather than freq_root * 1024 / rate keeps
          * the rounding every existing patch was tuned with. */
         inc_div = (((uint64_t)gus_sample->freq_root * 512) / gus_sample->rate) * 2;
-        if (inc_div == 0 || inc_div > UINT32_MAX) {
+        if (inc_div == 0 || inc_div > (uint64_t)UINT32_MAX) {
             goto corrupt;
         }
         gus_sample->inc_div = (uint32_t)inc_div;
@@ -315,7 +315,7 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
         unrolled_frames = frames;
         if (gus_sample->modes & SAMPLE_PINGPONG) {
             uint64_t n = (uint64_t)frames + 2 * (uint64_t)(gus_sample->loop_end - gus_sample->loop_start);
-            unrolled_frames = (n > UINT32_MAX) ? UINT32_MAX : (uint32_t)n;
+            unrolled_frames = (n > (uint64_t)UINT32_MAX) ? UINT32_MAX : (uint32_t)n;
         }
         /* data_length and the loop points are stored as 22.10 fixed point. */
         if (unrolled_frames > (UINT32_MAX >> 10)) {
@@ -405,7 +405,7 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
 
         } else {
             uint64_t decay = (uint64_t)gus_sample->data_length * _WM_SampleRate / gus_sample->rate;
-            gus_sample->note_off_decay = (decay > UINT32_MAX) ? UINT32_MAX : (uint32_t)decay;
+            gus_sample->note_off_decay = (decay > (uint64_t)UINT32_MAX) ? UINT32_MAX : (uint32_t)decay;
         }
 
         gus_ptr += data_bytes;
