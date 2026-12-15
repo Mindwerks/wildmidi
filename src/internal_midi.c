@@ -2388,7 +2388,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
 
                     /* Copy copyright info in the getinfo struct */
                     if (mdi->extra_info.copyright) {
-                        size_t old_len = strlen(mdi->extra_info.copyright);
+                        size_t old_len = mdi->copyright_len;
                         char *new_copyright;
                         /* refuse if the size math would wrap size_t */
                         if (tmp_length > SIZE_MAX - old_len - 2) {
@@ -2406,11 +2406,13 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                             memcpy(&mdi->extra_info.copyright[old_len + 1], event_data, tmp_length);
                             mdi->extra_info.copyright[old_len + 1 + tmp_length] = '\0';
                             mdi->extra_info.copyright[old_len] = '\n';
+                            mdi->copyright_len = old_len + 1 + strlen(&mdi->extra_info.copyright[old_len + 1]);
                         }
                     } else {
                         mdi->extra_info.copyright = (char *) malloc(tmp_length + 1);
                         memcpy(mdi->extra_info.copyright, event_data, tmp_length);
                         mdi->extra_info.copyright[tmp_length] = '\0';
+                        mdi->copyright_len = strlen(mdi->extra_info.copyright);
                     }
 
                     /* NOTE: free'd when events are cleared during closure of mdi */

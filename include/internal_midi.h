@@ -166,6 +166,7 @@ struct _mdi {
     uint32_t event_count;
     uint32_t events_size; /* try to stay optimally ahead to prevent reallocs */
     struct _WM_Info extra_info;
+    size_t copyright_len; /* strlen(extra_info.copyright) */
     struct _WM_Info *tmp_info;
     uint16_t midi_master_vol;
     struct _channel channel[16];
