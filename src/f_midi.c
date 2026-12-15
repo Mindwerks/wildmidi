@@ -1035,8 +1035,15 @@ _WM_Event2Midi(struct _mdi *mdi, uint8_t **out, uint32_t *outsize) {
             continue;
         }
 
-        value_f = (float)event->samples_to_next / samples_per_tick;
-        value = (uint32_t) (value_f + 0.5f);
+        value_f = (float)event->samples_to_next / samples_per_tick + 0.5f;
+        if (value_f >= (float)0x0fffffff) {
+            /* beyond the largest SMF delta */
+            free(*out);
+            *out = NULL;
+            _WM_GLOBAL_ERROR(WM_ERR_CONVERT, "(Too large to convert)", 0);
+            return -1;
+        }
+        value = (uint32_t) value_f;
 
         /* DEBUG */
         /* fprintf(stderr,"\rDEBUG: STN %i, SPD %f, Delta %i\r\n", event->samples_to_next, samples_per_delta_f, value); */
