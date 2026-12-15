@@ -6,6 +6,9 @@
  * FZ-0089: `dir ""` read the byte before the directory string.
  * FZ-0053: an error naming a long file was formatted past its 256-byte buffer.
  *
+ * A config sourcing itself overflowed the stack, a source line without a
+ * name leaked the directory, and a huge amp= overflowed a shift.
+ *
  * Configs are served from exact-size buffers (plus the one spare byte the VIO
  * contract requires), so ASan (-fsanitize=address) catches an over-read. */
 #undef NDEBUG /* the asserts are the test; keep them in a Release build */
@@ -57,6 +60,16 @@ static void empty_dir_is_rejected(void) {
     assert(init_with("dir /tmp") == 0);
 }
 
+static void source_errors(void) {
+    /* buffer_config() serves the same text for every file */
+    assert(init_with("source test.cfg") == -1);
+    assert(init_with("dir /tmp/\nsource") == -1);
+}
+
+static void huge_amp_is_ignored(void) {
+    assert(init_with("dir /tmp/\nbank 0\n0 x.pat amp=99999999 note=200") == 0);
+}
+
 static void long_error_text_is_truncated(void) {
     char name[3001];
     memset(name, 'n', sizeof(name) - 1);
@@ -79,6 +92,8 @@ static void long_error_text_is_truncated(void) {
 int main(void) {
     short_envelope_tokens_at_end_of_file();
     empty_dir_is_rejected();
+    source_errors();
+    huge_amp_is_ignored();
     long_error_text_is_truncated();
     return 0;
 }
