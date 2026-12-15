@@ -2026,12 +2026,12 @@ static int midi_setup_portprefix(struct _mdi *mdi, uint32_t setting) {
     return (0);
 }
 
-static int midi_setup_smpteoffset(struct _mdi *mdi, uint32_t setting) {
+static int midi_setup_smpteoffset(struct _mdi *mdi, uint8_t hours, uint32_t setting) {
     MIDI_EVENT_DEBUG(_WM_FUNCTION,0, setting);
     if (_WM_CheckEventMemoryPool(mdi) < 0) return (-1);
     mdi->events[mdi->event_count].evtype = ev_meta_smpteoffset;
     mdi->events[mdi->event_count].do_event = _WM_do_meta_smpteoffset;
-    mdi->events[mdi->event_count].event_data.channel = 0;
+    mdi->events[mdi->event_count].event_data.channel = hours;
     mdi->events[mdi->event_count].event_data.data.value = setting;
     mdi->events[mdi->event_count].samples_to_next = 0;
     mdi->event_count++;
@@ -2601,12 +2601,7 @@ uint32_t _WM_SetupMidiEvent(struct _mdi *mdi, const uint8_t * event_data, uint32
                      SMPTE Offset
                      We only setting this up here for WM_Event2Midi function
                      */
-                    midi_setup_smpteoffset(mdi, (((uint32_t)event_data[3] << 24) + (event_data[4] << 16) + (event_data[5] << 8) + event_data[6]));
-
-                    /*
-                     Because this has 5 bytes of data we gonna "hack" it a little
-                     */
-                    mdi->events[mdi->events_size - 1].event_data.channel = event_data[2];
+                    midi_setup_smpteoffset(mdi, event_data[2], (((uint32_t)event_data[3] << 24) + (event_data[4] << 16) + (event_data[5] << 8) + event_data[6]));
 
                     ret_cnt += 7;
                 } else if ((event_data[0] == 0x58) && (event_data[1] == 0x04)) {
