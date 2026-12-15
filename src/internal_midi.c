@@ -2040,17 +2040,9 @@ static int midi_setup_smpteoffset(struct _mdi *mdi, uint32_t setting) {
 }
 
 static void strip_text(char * text) {
-    char * ch_loc = NULL;
-
-    ch_loc = strrchr(text, '\n');
-    while (ch_loc != NULL) {
-        *ch_loc = ' ';
-        ch_loc = strrchr(text, '\n');
-    }
-    ch_loc = strrchr(text, '\r');
-    while (ch_loc != NULL) {
-        *ch_loc = ' ';
-        ch_loc = strrchr(text, '\r');
+    for (; *text; text++) {
+        if (*text == '\n' || *text == '\r')
+            *text = ' ';
     }
 }
 
