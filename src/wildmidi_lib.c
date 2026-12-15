@@ -1407,7 +1407,7 @@ static int WM_GetOutput_Gauss(midi * handle, int8_t *buffer, uint32_t size) {
                     left = data_pos;
                     right = (note_data->sample->data_length >> FPBITS) - left
                             - 1;
-                    temp_n = (right << 1) - 1;
+                    temp_n = 2 * right - 1;
                     if (temp_n <= 0)
                         temp_n = 1;
                     if (temp_n > (left << 1) + 1)
