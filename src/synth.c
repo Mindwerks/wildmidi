@@ -335,7 +335,7 @@ static void configure(struct _sample *s, uint32_t n, double root_hz, int looped)
     s->scale_frequency = 60;
     s->scale_factor    = 1024;
     s->loop_fraction = 0;
-    s->inc_div = ((s->freq_root * 512u) / s->rate) * 2u;
+    s->inc_div = (uint32_t)((((uint_least64_t)s->freq_root * 512u) / s->rate) * 2u);
     /* SAMPLE_SUSTAIN is required on held voices: without it the mixer's
        envelope falls through from the sustain plateau straight into release
        while the key is still down (wildmidi_lib.c, env stage 2 handling). */
@@ -739,7 +739,7 @@ struct _sample *_WM_synth_patch(uint16_t patchid) {
                notes play at written pitch regardless of how the FM voice
                reaches its octave (carrier MULT, multiplier GCDs, ...). */
             s->freq_root = (uint32_t)(claimed * pitch_corr * 1000.0);
-            s->inc_div = ((s->freq_root * 512u) / s->rate) * 2u;
+            s->inc_div = (uint32_t)((((uint_least64_t)s->freq_root * 512u) / s->rate) * 2u);
             roots[i] = claimed * pitch_corr;
             if (tail) tail->next = s; else chain = s;
             tail = s;
