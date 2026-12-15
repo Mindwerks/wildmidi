@@ -105,15 +105,15 @@ void _WM_load_patch(struct _mdi *mdi, uint16_t patchid) {
     struct _patch *tmp_patch;
     uint32_t i;
 
-    for (i = 0; i < mdi->patch_count; i++) {
-        if (mdi->patches[i]->patchid == patchid) {
-            return;
-        }
-    }
-
     tmp_patch = _WM_get_patch_data(mdi, patchid);
     if (tmp_patch == NULL) {
         return;
+    }
+
+    for (i = 0; i < mdi->patch_count; i++) {
+        if (mdi->patches[i] == tmp_patch) {
+            return;
+        }
     }
 
     _WM_Lock(&_WM_patch_lock);
