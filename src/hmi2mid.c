@@ -45,6 +45,7 @@
 
 #define HMI_DIVISIONS   60
 #define TRK_CHUNKSIZE   8
+#define MAX_VLQ         0x0FFFFFFFU
 
 typedef struct _midi_event {
     int32_t time;
@@ -229,6 +230,8 @@ static int GetVLQ(const uint8_t **pp, uint32_t *remaining, uint32_t *quant) {
 
     *quant = 0;
     while (*remaining) {
+        if (*quant > (MAX_VLQ >> 7))
+            return (-1);
         (*remaining)--;
         *quant = (*quant << 7) | (*p & 0x7F);
         if (!(*p++ & 0x80)) {
@@ -310,6 +313,8 @@ static int ConvertTracktoList(struct hmi_ctx *ctx, const uint8_t *data,
 
                 if (GetVLQ(&data, &remaining, &length) < 0)
                     return (-1);
+                if (length > MAX_VLQ - time)
+                    return (-1);
 
                 prev = ctx->current;
                 if (CreateNewEvent(ctx, time + length) == NULL)
@@ -385,6 +390,8 @@ static int ConvertTracktoList(struct hmi_ctx *ctx, const uint8_t *data,
             break;
 
         if (GetVLQ(&data, &remaining, &delta) < 0)
+            return (-1);
+        if (delta > MAX_VLQ - time)
             return (-1);
         time += delta;
     }
