@@ -1997,6 +1997,7 @@ WM_SYMBOL midi *WildMidi_Open(const char *midifile) {
         return (NULL);
     }
     if (midisize < 18) {
+        _WM_FreeBufferFile(mididata);
         _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(too short)", 0);
         return (NULL);
     }
