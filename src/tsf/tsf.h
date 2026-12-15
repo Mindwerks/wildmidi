@@ -1065,7 +1065,7 @@ static int tsf_load_presets(tsf* res, struct tsf_hydra *hydra, unsigned int font
 		//count regions covered by this preset
 		for (ppbag = hydra->pbags + tsf_hydra_clamp_start(pphdr->presetBagNdx, hydra->pbagNum - 1), ppbagEnd = hydra->pbags + tsf_hydra_clamp_end(pphdr->presetBagNdx, pphdr[1].presetBagNdx, hydra->pbagNum - 1); ppbag != ppbagEnd; ppbag++)
 		{
-			unsigned char plokey = 0, phikey = 127, plovel = 0, phivel = 127;
+			unsigned char plokey = 0, phikey = 255, plovel = 0, phivel = 255; // the widest range a global zone can pass on
 			struct tsf_hydra_pgen *ppgen, *ppgenEnd; struct tsf_hydra_inst *pinst; struct tsf_hydra_ibag *pibag, *pibagEnd; struct tsf_hydra_igen *pigen, *pigenEnd;
 			for (ppgen = hydra->pgens + tsf_hydra_clamp_start(ppbag->genNdx, hydra->pgenNum), ppgenEnd = hydra->pgens + tsf_hydra_clamp_end(ppbag->genNdx, ppbag[1].genNdx, hydra->pgenNum); ppgen != ppgenEnd; ppgen++)
 			{
@@ -1076,7 +1076,7 @@ static int tsf_load_presets(tsf* res, struct tsf_hydra *hydra, unsigned int font
 				pinst = hydra->insts + ppgen->genAmount.wordAmount;
 				for (pibag = hydra->ibags + tsf_hydra_clamp_start(pinst->instBagNdx, hydra->ibagNum - 1), pibagEnd = hydra->ibags + tsf_hydra_clamp_end(pinst->instBagNdx, pinst[1].instBagNdx, hydra->ibagNum - 1); pibag != pibagEnd; pibag++)
 				{
-					unsigned char ilokey = 0, ihikey = 127, ilovel = 0, ihivel = 127;
+					unsigned char ilokey = 0, ihikey = 255, ilovel = 0, ihivel = 255;
 					for (pigen = hydra->igens + tsf_hydra_clamp_start(pibag->instGenNdx, hydra->igenNum), pigenEnd = hydra->igens + tsf_hydra_clamp_end(pibag->instGenNdx, pibag[1].instGenNdx, hydra->igenNum); pigen != pigenEnd; pigen++)
 					{
 						if (pigen->genOper == GenKeyRange) { ilokey = pigen->genAmount.range.lo; ihikey = pigen->genAmount.range.hi; continue; }
