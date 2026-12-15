@@ -43,6 +43,7 @@
 
 #define HMP_DIVISIONS   60
 #define TRK_CHUNKSIZE   8
+#define MAX_VLQ         0x0FFFFFFFU
 
 /* Gremlin Interactive games such as Fatal Racing (aka Whiplash) ship
  * their HMP music "mangled" with a simple byte-oriented compression
@@ -622,6 +623,10 @@ int _WM_hmp2midi(const uint8_t *in, uint32_t insize,
             }
             if (get_hmp_vlq(&p, &chunk_length, &delta) < 0) {
                 goto tooshort;
+            }
+            if (delta > MAX_VLQ - pending_delta) {
+                _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(delta too large)", 0);
+                goto _end;
             }
             pending_delta += delta;
         }
