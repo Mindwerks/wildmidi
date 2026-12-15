@@ -898,7 +898,8 @@ _WM_Event2Midi(struct _mdi *mdi, uint8_t **out, uint32_t *outsize) {
             /* fprintf(stderr,"Tempo: %u\r\n",event->event_data.data); */
             tempo = event->event_data.data.value & 0xffffff;
 
-            samples_per_tick = _WM_GetSamplesPerTick(divisions, tempo);
+            /* the parsers time a tempo of 0 as 500000 */
+            samples_per_tick = _WM_GetSamplesPerTick(divisions, tempo ? tempo : 500000);
 
             /* DEBUG */
             /* fprintf(stderr,"\rDEBUG: div %i, tempo %i, bpm %f, pps %f, spd %f\r\n", divisions, tempo, bpm_f, pulses_per_second_f, samples_per_delta_f); */
