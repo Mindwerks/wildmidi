@@ -830,7 +830,12 @@ static int load_config(const char *config_file, const char *conf_dir, unsigned d
                                 if (!wm_isdigit(line_tokens[token_count][5])) {
                                     _WM_DEBUG_MSG("%s: syntax error in patch line for %s", config_file, "note=");
                                 } else {
-                                    tmp_patch->note = atoi(&line_tokens[token_count][5]);
+                                    uint32_t note = atoi(&line_tokens[token_count][5]);
+                                    if (note > 127) {
+                                        _WM_DEBUG_MSG("%s: range error in patch line for %s", config_file, "note=");
+                                    } else {
+                                        tmp_patch->note = note;
+                                    }
                                 }
                             } else if (wm_strncasecmp(line_tokens[token_count], "env_time", 8) == 0) {
                                 if ((!wm_isdigit(line_tokens[token_count][8])) ||
