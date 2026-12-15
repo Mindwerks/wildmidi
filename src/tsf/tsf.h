@@ -665,10 +665,10 @@ static TSF_BOOL tsf_riffchunk_read(struct tsf_riffchunk* parent, struct tsf_riff
 	// id, so one there is taken as the pad, and one byte left at the end of a list is too.
 	if (parent && parent->size == 1) { stream->skip(stream->data, 1); parent->size = 0; return TSF_FALSE; }
 	if (parent && sizeof(tsf_fourcc) + sizeof(tsf_u32) > parent->size) return TSF_FALSE;
-	if (!stream->read(stream->data, chunk->id, sizeof(tsf_fourcc))) return TSF_FALSE;
+	if (stream->read(stream->data, chunk->id, sizeof(tsf_fourcc)) != (int)sizeof(tsf_fourcc)) return TSF_FALSE;
 	if (!*chunk->id) { chunk->id[0] = chunk->id[1]; chunk->id[1] = chunk->id[2]; chunk->id[2] = chunk->id[3]; if (!stream->read(stream->data, &chunk->id[3], 1)) return TSF_FALSE; if (parent && parent->size) parent->size--; }
 	if (*chunk->id <= ' ' || *chunk->id >= 'z') return TSF_FALSE;
-	if (!stream->read(stream->data, &chunk->size, sizeof(tsf_u32))) return TSF_FALSE;
+	if (stream->read(stream->data, &chunk->size, sizeof(tsf_u32)) != (int)sizeof(tsf_u32)) return TSF_FALSE;
 	chunk->size = TSF_SWAP32LE(chunk->size);
 	if (parent && (parent->size < sizeof(tsf_fourcc) + sizeof(tsf_u32) || chunk->size > parent->size - (sizeof(tsf_fourcc) + sizeof(tsf_u32)))) return TSF_FALSE; // (no wraparound with a 32-bit size_t)
 	if (parent) parent->size -= sizeof(tsf_fourcc) + sizeof(tsf_u32) + chunk->size;
@@ -676,7 +676,7 @@ static TSF_BOOL tsf_riffchunk_read(struct tsf_riffchunk* parent, struct tsf_riff
 	if (IsRiff && parent) return TSF_FALSE; //not allowed
 	if (!IsRiff && !IsList) return TSF_TRUE; //custom type without sub type
 	if (chunk->size < sizeof(tsf_fourcc)) return TSF_FALSE; //no room for the list type
-	if (!stream->read(stream->data, chunk->id, sizeof(tsf_fourcc)) || *chunk->id <= ' ' || *chunk->id >= 'z') return TSF_FALSE;
+	if (stream->read(stream->data, chunk->id, sizeof(tsf_fourcc)) != (int)sizeof(tsf_fourcc) || *chunk->id <= ' ' || *chunk->id >= 'z') return TSF_FALSE;
 	chunk->size -= sizeof(tsf_fourcc);
 	return TSF_TRUE;
 }
