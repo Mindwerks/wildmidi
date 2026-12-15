@@ -1050,6 +1050,12 @@ static uint32_t ExtractTracksFromXmi(struct xmi_ctx *ctx) {
             continue;
         }
 
+        /* the seek past the chunk below must not wrap */
+        if (len > getsrcleft(ctx)) {
+            _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(EVNT chunk too long)", 0);
+            break;
+        }
+
         ctx->list = NULL;
         begin = getsrcpos(ctx);
 
