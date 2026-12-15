@@ -413,6 +413,10 @@ struct _sample * _WM_load_gus_pat(const char *filename, int fix_release) {
                 | (((gus_sample->loop_fraction & 0x0f) << 10) / 16);
         gus_sample->loop_end = (gus_sample->loop_end << 10)
                 | (((gus_sample->loop_fraction & 0xf0) << 6) / 16);
+        /* a fraction on a loop ending at the last frame points past it */
+        if (gus_sample->loop_end > (gus_sample->data_length << 10)) {
+            gus_sample->loop_end = gus_sample->data_length << 10;
+        }
         if ((gus_sample->modes & SAMPLE_LOOP)
                 && gus_sample->loop_end <= gus_sample->loop_start) {
             /* The mixer wraps with % loop_size: an empty or inverted loop
