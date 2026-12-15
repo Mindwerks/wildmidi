@@ -502,6 +502,7 @@ static int load_config(const char *config_file, const char *conf_dir) {
                         if (!line_tokens[1]) {
                             _WM_GLOBAL_ERROR(WM_ERR_INVALID_ARG, "(missing name in source line)", 0);
                             WM_FreePatches();
+                            free(config_dir);
                             free(line_tokens);
                             _WM_FreeBufferFile(config_buffer);
                             return (-1);
@@ -521,6 +522,7 @@ static int load_config(const char *config_file, const char *conf_dir) {
                             if ((new_config = wm_strdup(line_tokens[1])) == NULL) {
                                 _WM_GLOBAL_ERROR(WM_ERR_MEM, NULL, errno);
                                 WM_FreePatches();
+                                free(config_dir);
                                 free(line_tokens);
                                 _WM_FreeBufferFile(config_buffer);
                                 return (-1);
@@ -871,6 +873,7 @@ static int load_config(const char *config_file, const char *conf_dir) {
                 }
                 else if (_WM_Global_ErrorI) { /* malloc() failure in WM_LC_Tokenize_Line() */
                     WM_FreePatches();
+                    free(config_dir);
                     free(line_tokens);
                     _WM_FreeBufferFile(config_buffer);
                     return (-1);
