@@ -819,7 +819,12 @@ static int load_config(const char *config_file, const char *conf_dir, unsigned d
                                 if (!wm_isdigit(line_tokens[token_count][4])) {
                                     _WM_DEBUG_MSG("%s: syntax error in patch line for %s", config_file, "amp=");
                                 } else {
-                                    tmp_patch->amp = (atoi(&line_tokens[token_count][4]) << 10) / 100;
+                                    uint32_t amp = atoi(&line_tokens[token_count][4]);
+                                    if (amp > (INT16_MAX * 100) >> 10) {
+                                        _WM_DEBUG_MSG("%s: range error in patch line for %s", config_file, "amp=");
+                                    } else {
+                                        tmp_patch->amp = (amp << 10) / 100;
+                                    }
                                 }
                             } else if (wm_strncasecmp(line_tokens[token_count], "note=", 5) == 0) {
                                 if (!wm_isdigit(line_tokens[token_count][5])) {
