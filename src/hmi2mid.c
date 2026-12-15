@@ -540,7 +540,8 @@ int _WM_hmi2midi(const uint8_t *in, uint32_t insize,
         _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(no tracks)", 0);
         return (-1);
     }
-    if (!hmi_bpm) {
+    /* the MIDI tempo has 24 bits */
+    if (!hmi_bpm || 60000000 / hmi_bpm > 0xFFFFFF) {
         _WM_GLOBAL_ERROR(WM_ERR_INVALID, "(bad bpm)", 0);
         return (-1);
     }

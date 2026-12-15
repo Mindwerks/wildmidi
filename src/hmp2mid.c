@@ -440,7 +440,8 @@ int _WM_hmp2midi(const uint8_t *in, uint32_t insize,
     p += 4;
     remaining -= 4;
 
-    if (!hmp_bpm) {
+    /* the MIDI tempo has 24 bits */
+    if (!hmp_bpm || 60000000 / hmp_bpm > 0xFFFFFF) {
         _WM_GLOBAL_ERROR(WM_ERR_INVALID, "(bad bpm)", 0);
         return (-1);
     }
