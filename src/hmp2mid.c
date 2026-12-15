@@ -434,6 +434,11 @@ int _WM_hmp2midi(const uint8_t *in, uint32_t insize,
         _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(no tracks)", 0);
         return (-1);
     }
+    /* MThd has 16 bits for them and the tempo track */
+    if (hmp_chunks >= 0xFFFF) {
+        _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(too many tracks)", 0);
+        return (-1);
+    }
 
     /* unknown */
     p += 4;
