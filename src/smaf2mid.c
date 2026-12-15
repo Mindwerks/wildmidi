@@ -54,6 +54,7 @@
 /* A note scheduled to be turned off at an absolute time (in ms). */
 struct pending_off {
     uint32_t at_ms;     /* absolute time to send the note off */
+    uint32_t seq;       /* scheduling order, to keep ties stable */
     uint8_t channel;
     uint8_t note;
 };
@@ -65,10 +66,11 @@ struct smaf_ctx {
     uint8_t *dst, *dst_ptr;
     uint32_t dstsize, dstrem;
 
-    /* pending note-offs, kept sorted by at_ms */
+    /* pending note-offs, a binary min-heap ordered by at_ms, then seq */
     struct pending_off *offs;
     uint32_t offs_count;
     uint32_t offs_alloc;
+    uint32_t offs_seq;
 
     uint32_t last_event_ms;     /* absolute time of the last written event */
 
@@ -194,9 +196,16 @@ static void write_event(struct smaf_ctx *ctx, uint32_t at_ms,
     ctx->last_event_ms = at_ms;
 }
 
+static int off_before(const struct pending_off *a,
+                      const struct pending_off *b) {
+    if (a->at_ms != b->at_ms) return a->at_ms < b->at_ms;
+    return a->seq < b->seq;
+}
+
 /* Queue a note-off to be flushed when the timeline reaches off_ms. */
 static int schedule_off(struct smaf_ctx *ctx, uint32_t off_ms,
                         uint8_t channel, uint8_t note) {
+    struct pending_off o;
     uint32_t i;
     if (ctx->offs_count == ctx->offs_alloc) {
         uint32_t na;
@@ -210,44 +219,48 @@ static int schedule_off(struct smaf_ctx *ctx, uint32_t off_ms,
         ctx->offs = n;
         ctx->offs_alloc = na;
     }
-    /* insert keeping the list sorted by at_ms (ascending) */
-    i = ctx->offs_count;
-    while (i > 0 && ctx->offs[i - 1].at_ms > off_ms) {
-        ctx->offs[i] = ctx->offs[i - 1];
-        i--;
+    o.at_ms = off_ms;
+    o.seq = ctx->offs_seq++;
+    o.channel = channel;
+    o.note = note;
+    i = ctx->offs_count++;
+    while (i > 0 && off_before(&o, &ctx->offs[(i - 1) / 2])) {
+        ctx->offs[i] = ctx->offs[(i - 1) / 2];
+        i = (i - 1) / 2;
     }
-    ctx->offs[i].at_ms = off_ms;
-    ctx->offs[i].channel = channel;
-    ctx->offs[i].note = note;
-    ctx->offs_count++;
+    ctx->offs[i] = o;
     return 0;
+}
+
+/* Send the earliest pending note-off and remove it from the heap. */
+static void pop_off(struct smaf_ctx *ctx) {
+    struct pending_off o = ctx->offs[0];
+    struct pending_off last = ctx->offs[--ctx->offs_count];
+    uint32_t i = 0, c;
+    while ((c = 2 * i + 1) < ctx->offs_count) {
+        if (c + 1 < ctx->offs_count &&
+            off_before(&ctx->offs[c + 1], &ctx->offs[c]))
+            c++;
+        if (!off_before(&ctx->offs[c], &last))
+            break;
+        ctx->offs[i] = ctx->offs[c];
+        i = c;
+    }
+    ctx->offs[i] = last;
+    write_event(ctx, o.at_ms, 0x80 | (o.channel & 0x0f), o.note & 0x7f,
+                0x40, 1);
 }
 
 /* Flush every pending note-off whose time is <= up_to_ms. */
 static void flush_offs(struct smaf_ctx *ctx, uint32_t up_to_ms) {
-    uint32_t i = 0;
-    while (i < ctx->offs_count && ctx->offs[i].at_ms <= up_to_ms) {
-        write_event(ctx, ctx->offs[i].at_ms,
-                    0x80 | (ctx->offs[i].channel & 0x0f),
-                    ctx->offs[i].note & 0x7f, 0x40, 1);
-        i++;
-    }
-    if (i) {
-        memmove(ctx->offs, ctx->offs + i,
-                (ctx->offs_count - i) * sizeof(struct pending_off));
-        ctx->offs_count -= i;
-    }
+    while (ctx->offs_count && ctx->offs[0].at_ms <= up_to_ms)
+        pop_off(ctx);
 }
 
 /* Flush all remaining note-offs regardless of time. */
 static void flush_all_offs(struct smaf_ctx *ctx) {
-    uint32_t i;
-    for (i = 0; i < ctx->offs_count; i++) {
-        write_event(ctx, ctx->offs[i].at_ms,
-                    0x80 | (ctx->offs[i].channel & 0x0f),
-                    ctx->offs[i].note & 0x7f, 0x40, 1);
-    }
-    ctx->offs_count = 0;
+    while (ctx->offs_count)
+        pop_off(ctx);
 }
 
 /* ------------------------------------------------------------------------- */
