@@ -7,7 +7,9 @@
  *    60) and B has 500000 us (division 180): the file must carry 180 and
  *    A's ticks must be scaled by 3.
  * 2. A bare FORM XMID (no XDIR/CAT around it) was rejected as "Not an xmi
- *    file".  It must convert, byte-identical to the same sequence wrapped. */
+ *    file".  It must convert, byte-identical to the same sequence wrapped.
+ * 3. An EVNT length near UINT32_MAX wrapped the seek to the next chunk
+ *    back onto the same EVNT, converting it again for each track. */
 #undef NDEBUG /* the asserts are the test; keep them in a Release build */
 #include <assert.h>
 #include <stdint.h>
@@ -46,6 +48,16 @@ static const uint8_t wrapped[] = {
     'F','O','R','M',  0,0,0,20,
     'X','M','I','D',
     'E','V','N','T',  0,0,0,8,  SEQ_A
+};
+
+static const uint8_t evnt_wrap[] = {
+    'F','O','R','M',  0,0,0,14,
+    'X','D','I','R',
+    'I','N','F','O',  0,0,0,2,
+    0xff,0xff,
+    'C','A','T',' ',  0,0,0,20,
+    'X','M','I','D',
+    'E','V','N','T',  0xff,0xff,0xff,0xf7,  SEQ_A
 };
 
 static const uint8_t bare[] = {
@@ -151,6 +163,9 @@ int main(void) {
     assert(size == size2 && !memcmp(mid, mid2, size));
     free(mid);
     free(mid2);
+
+    assert(_WM_xmi2midi(evnt_wrap, sizeof(evnt_wrap), &mid, &size,
+                        XMIDI_CONVERT_NOCONVERSION) == -1);
 
     {
         /* 44577 ticks -> 269200503: one delta past the SMF limit */
