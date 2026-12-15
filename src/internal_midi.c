@@ -1911,6 +1911,7 @@ static int midi_setup_sysex_gm_reset(struct _mdi *mdi) {
     mdi->events[mdi->event_count].event_data.data.value = 0;
     mdi->events[mdi->event_count].samples_to_next = 0;
     mdi->event_count++;
+    _WM_do_sysex_gm_reset(mdi, NULL);
     return (0);
 }
 
@@ -1923,6 +1924,7 @@ static int midi_setup_sysex_roland_reset(struct _mdi *mdi) {
     mdi->events[mdi->event_count].event_data.data.value = 0;
     mdi->events[mdi->event_count].samples_to_next = 0;
     mdi->event_count++;
+    _WM_do_sysex_gm_reset(mdi, NULL);
     return (0);
 }
 
@@ -1935,6 +1937,7 @@ static int midi_setup_sysex_yamaha_reset(struct _mdi *mdi) {
     mdi->events[mdi->event_count].event_data.data.value = 0;
     mdi->events[mdi->event_count].samples_to_next = 0;
     mdi->event_count++;
+    _WM_do_sysex_gm_reset(mdi, NULL);
     return (0);
 }
 
