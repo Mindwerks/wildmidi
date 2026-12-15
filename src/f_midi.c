@@ -876,6 +876,7 @@ _WM_Event2Midi(struct _mdi *mdi, uint8_t **out, uint32_t *outsize) {
                 (*out)[track_start - 3] = (track_size >> 16) & 0xff;
                 (*out)[track_start - 2] = (track_size >> 8) & 0xff;
                 (*out)[track_start - 1] = track_size & 0xff;
+                track_start = 0; /* no track open */
 
                 if (event[1].evtype != ev_null) {
                     (*out)[out_ofs++] = 'M';
@@ -1061,7 +1062,7 @@ _WM_Event2Midi(struct _mdi *mdi, uint8_t **out, uint32_t *outsize) {
         event++;
     } while (event->evtype != ev_null);
 
-    if ((_WM_MixerOptions & WM_MO_SAVEASTYPE0) || (!mdi->is_type2)) {
+    if (track_start) {
         /* Write end of track marker */
         (*out)[out_ofs++] = 0xff;
         (*out)[out_ofs++] = 0x2f;
