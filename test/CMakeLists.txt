@@ -79,3 +79,8 @@ ADD_EXECUTABLE(test_midi_setup test_midi_setup.c)
 TARGET_INCLUDE_DIRECTORIES(test_midi_setup PRIVATE ${CMAKE_SOURCE_DIR}/include)
 TARGET_LINK_LIBRARIES(test_midi_setup libwildmidi-static ${M_LIBRARY})
 ADD_TEST(NAME midi_setup COMMAND test_midi_setup)
+
+ADD_EXECUTABLE(test_hmi_hmp test_hmi_hmp.c)
+TARGET_INCLUDE_DIRECTORIES(test_hmi_hmp PRIVATE ${CMAKE_SOURCE_DIR}/include)
+TARGET_LINK_LIBRARIES(test_hmi_hmp libwildmidi-static ${M_LIBRARY})
+ADD_TEST(NAME hmi_hmp COMMAND test_hmi_hmp)
