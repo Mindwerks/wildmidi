@@ -48,6 +48,7 @@ _WM_ParseNewHmi(const uint8_t *hmi_data, uint32_t hmi_size) {
     uint16_t hmi_division = 0;
 
     uint32_t hmi_track_cnt = 0;
+    uint32_t hmi_event_cnt = 0;
     uint32_t *hmi_track_offset = NULL;
     uint32_t i = 0;
     uint32_t j = 0;
@@ -265,6 +266,12 @@ _WM_ParseNewHmi(const uint8_t *hmi_data, uint32_t hmi_size) {
                 hmi_delta[i] = 0;
                 if (hmi_track_offset[i] >= hmi_size) {
                     _WM_GLOBAL_ERROR(WM_ERR_NOT_HMI, "file too short", 0);
+                    goto _hmi_end;
+                }
+                /* tracks don't share data, so there can't be more events
+                 * than bytes, unless track offsets alias each other */
+                if (++hmi_event_cnt > hmi_size) {
+                    _WM_GLOBAL_ERROR(WM_ERR_CORUPT, "(tracks overlap)", 0);
                     goto _hmi_end;
                 }
                 data_size = hmi_size - hmi_track_offset[i];
