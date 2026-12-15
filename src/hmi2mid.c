@@ -61,6 +61,7 @@ struct hmi_ctx {
     uint32_t dstsize, dstrem;
     int oom;
     midi_event *list;
+    midi_event *tail;
     midi_event *current;
 };
 
@@ -157,54 +158,50 @@ static void DeleteEventList(midi_event *mlist) {
     }
 }
 
-/* Sets current to the new event and updates list.
+/* Appends a new event to list and sets current to it.
  * Returns the new event, or NULL when out of memory. */
 static midi_event *CreateNewEvent(struct hmi_ctx *ctx, int32_t time) {
     midi_event *event;
 
-    if (!ctx->list) {
-        event = (midi_event *) calloc(1, sizeof(midi_event));
-        if (event == NULL)
-            return (NULL);
-        ctx->list = ctx->current = event;
-        ctx->current->time = (time < 0)? 0 : time;
-        return (ctx->current);
-    }
-
-    if (time < 0) {
-        event = (midi_event *) calloc(1, sizeof(midi_event));
-        if (event == NULL)
-            return (NULL);
-        event->next = ctx->list;
-        ctx->list = ctx->current = event;
-        return (ctx->current);
-    }
-
-    if (ctx->current->time > time)
-        ctx->current = ctx->list;
-
-    while (ctx->current->next) {
-        if (ctx->current->next->time > time) {
-            event = (midi_event *) calloc(1, sizeof(midi_event));
-            if (event == NULL)
-                return (NULL);
-            event->next = ctx->current->next;
-            ctx->current->next = event;
-            ctx->current = event;
-            ctx->current->time = time;
-            return (ctx->current);
-        }
-
-        ctx->current = ctx->current->next;
-    }
-
     event = (midi_event *) calloc(1, sizeof(midi_event));
     if (event == NULL)
         return (NULL);
-    ctx->current->next = event;
-    ctx->current = event;
-    ctx->current->time = time;
-    return (ctx->current);
+    event->time = time;
+    if (ctx->list)
+        ctx->tail->next = event;
+    else
+        ctx->list = event;
+    ctx->tail = ctx->current = event;
+    return (event);
+}
+
+/* Stable merge sort of an event list by time */
+static midi_event *SortEventList(midi_event *list) {
+    midi_event *slow, *fast, *right, *head, **tail;
+
+    if (!list || !list->next)
+        return (list);
+
+    slow = list;
+    for (fast = list->next; fast && fast->next; fast = fast->next->next)
+        slow = slow->next;
+    right = SortEventList(slow->next);
+    slow->next = NULL;
+    list = SortEventList(list);
+
+    tail = &head;
+    while (list && right) {
+        if (right->time < list->time) {
+            *tail = right;
+            right = right->next;
+        } else {
+            *tail = list;
+            list = list->next;
+        }
+        tail = &(*tail)->next;
+    }
+    *tail = list ? list : right;
+    return (head);
 }
 
 static int PutVLQ(struct hmi_ctx *ctx, uint32_t value) {
@@ -322,7 +319,6 @@ static int ConvertTracktoList(struct hmi_ctx *ctx, const uint8_t *data,
                 ctx->current->status = status;
                 ctx->current->data[0] = prev->data[0];
                 ctx->current->data[1] = 0;
-                ctx->current = prev;
                 break;
             }
 
@@ -395,6 +391,8 @@ static int ConvertTracktoList(struct hmi_ctx *ctx, const uint8_t *data,
             return (-1);
         time += delta;
     }
+
+    ctx->list = SortEventList(ctx->list);
 
     /* Move the end of track marker after the note off events generated
      * from the note durations, so none of them get cut short. */
