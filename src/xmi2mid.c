@@ -847,6 +847,9 @@ static int32_t ConvertFiletoList(struct xmi_ctx *ctx) {
 
     while (!end && getsrcpos(ctx) < file_size) {
         GetVLQ2(ctx, &data);
+        /* note offs may lie 3 * 0x0FFFFFFF later and must fit an int32_t */
+        if (data > (uint32_t)(0x40000000 - time) / 3)
+            return (0);
         time += data * 3;
 
         status = read1(ctx);
