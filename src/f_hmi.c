@@ -341,14 +341,11 @@ _WM_ParseNewHmi(const uint8_t *hmi_data, uint32_t hmi_size) {
                         data_size -= setup_ret;
 
                         note[hmi_tmp].length = 0;
-                        if (data_size && *hmi_data > 0x7f) {
-                            do {
-                                if (!data_size) break;
-                                note[hmi_tmp].length = (note[hmi_tmp].length << 7) | (*hmi_data & 0x7F);
-                                hmi_data++;
-                                data_size--;
-                                hmi_track_offset[i]++;
-                            } while (*hmi_data > 0x7F);
+                        while (data_size && *hmi_data > 0x7f) {
+                            note[hmi_tmp].length = (note[hmi_tmp].length << 7) | (*hmi_data & 0x7F);
+                            hmi_data++;
+                            data_size--;
+                            hmi_track_offset[i]++;
                         }
                         if (!data_size) {
                             _WM_GLOBAL_ERROR(WM_ERR_NOT_HMI, "file too short", 0);
@@ -381,14 +378,11 @@ _WM_ParseNewHmi(const uint8_t *hmi_data, uint32_t hmi_size) {
 
                 /* get track delta */
                 /* hmi_delta[i] = 0; */ /* set at start of loop */
-                if (data_size && *hmi_data > 0x7f) {
-                    do {
-                        if (!data_size) break;
-                        hmi_delta[i] = (hmi_delta[i] << 7) | (*hmi_data & 0x7F);
-                        hmi_data++;
-                        data_size--;
-                        hmi_track_offset[i]++;
-                    } while (*hmi_data > 0x7F);
+                while (data_size && *hmi_data > 0x7f) {
+                    hmi_delta[i] = (hmi_delta[i] << 7) | (*hmi_data & 0x7F);
+                    hmi_data++;
+                    data_size--;
+                    hmi_track_offset[i]++;
                 }
                 if (!data_size) {
                     _WM_GLOBAL_ERROR(WM_ERR_NOT_HMI, "file too short", 0);
