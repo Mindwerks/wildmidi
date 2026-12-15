@@ -25,6 +25,7 @@
  * core as a per-mdi synth instance, mirroring sf2.c.  See docs/SMAF_FM.md.
  */
 
+#define __STDC_LIMIT_MACROS
 #include "config.h"
 
 #ifndef WILDMIDI_MAFM
@@ -449,10 +450,12 @@ static void mafm_decode_atsq(struct mafm_synth *s, const uint8_t *seq,
         } else {                                /* note: e1 = wave number + gate */
             uint8_t wave = e1 & 0x3f;
             uint32_t gate = mafm_hps_vlq(seq, &p, seqlen);
+            double at = (double)cur_ms * s->rate / 1000.0;
             (void) gate;
+            if (at > UINT32_MAX) break;     /* past the sample clock */
             if (s->trig_count < MAFM_MAX_TRIGS) {
                 struct mafm_trigger *t = &s->trigs[s->trig_count++];
-                t->at_sample = (uint32_t)((double)cur_ms * s->rate / 1000.0);
+                t->at_sample = (uint32_t) at;
                 t->wave = wave;
             }
         }
