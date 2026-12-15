@@ -231,6 +231,11 @@ static void resize_dst(struct hmp_ctx *ctx) {
 
     if (ctx->oom)
         return;
+    /* the uint32_t dstsize would wrap */
+    if (ctx->dstsize + DST_CHUNK < ctx->dstsize) {
+        ctx->oom = 1;
+        return;
+    }
     newdst = (uint8_t *) realloc(ctx->dst, ctx->dstsize + DST_CHUNK);
     if (newdst == NULL) {
         ctx->oom = 1;

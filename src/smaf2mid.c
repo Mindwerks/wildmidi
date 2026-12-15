@@ -81,7 +81,10 @@ struct smaf_ctx {
 #define DST_CHUNK 8192
 static int resize_dst(struct smaf_ctx *ctx) {
     uint32_t pos = (uint32_t)(ctx->dst_ptr - ctx->dst);
-    uint8_t *n = (uint8_t *) realloc(ctx->dst, ctx->dstsize + DST_CHUNK);
+    uint8_t *n;
+    /* the uint32_t dstsize would wrap */
+    if (ctx->dstsize + DST_CHUNK < ctx->dstsize) return -1;
+    n = (uint8_t *) realloc(ctx->dst, ctx->dstsize + DST_CHUNK);
     if (!n) return -1;
     ctx->dst = n;
     ctx->dstsize += DST_CHUNK;

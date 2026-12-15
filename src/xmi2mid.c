@@ -138,6 +138,9 @@ static void copy(struct xmi_ctx *ctx, char *b, uint32_t len)
 #define DST_CHUNK 8192
 static void resize_dst(struct xmi_ctx *ctx) {
     uint32_t pos = ctx->dst_ptr - ctx->dst;
+    /* the uint32_t dstsize would wrap; crash as on allocation failure */
+    if (ctx->dstsize + DST_CHUNK < ctx->dstsize)
+        abort();
     ctx->dst = (uint8_t *) realloc(ctx->dst, ctx->dstsize + DST_CHUNK);
     ctx->dstsize += DST_CHUNK;
     ctx->dstrem += DST_CHUNK;
