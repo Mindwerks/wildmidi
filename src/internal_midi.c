@@ -488,6 +488,7 @@ void _WM_AdjustNoteVolumes(struct _mdi *mdi, uint8_t ch, struct _note *nte) {
     pan_ofs = mdi->channel[ch].balance + mdi->channel[ch].pan - 64;
 
     vol_ofs = (nte->velocity * ((mdi->channel[ch].expression * mdi->channel[ch].volume) / 127)) / 127;
+    if (vol_ofs > 127) vol_ofs = 127;
 
     /*
      This value is to reduce the chance of clipping.
