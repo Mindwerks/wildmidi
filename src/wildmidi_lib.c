@@ -958,7 +958,7 @@ static int WM_GetOutput_Linear(midi * handle, int8_t *buffer, uint32_t size) {
     memset(buffer, 0, size);
 
     if ( (size / 2) > mdi->mix_buffer_size) {
-        uint32_t new_size = ((size / 2) <= (mdi->mix_buffer_size * 2))
+        uint32_t new_size = ((size / 2) <= (mdi->mix_buffer_size + MEM_CHUNK))
             ? mdi->mix_buffer_size + MEM_CHUNK : size / 2;
         int32_t *new_buf;
         if (new_size > (UINT32_MAX / sizeof(int32_t))) {
@@ -1312,7 +1312,7 @@ static int WM_GetOutput_Gauss(midi * handle, int8_t *buffer, uint32_t size) {
     memset(buffer, 0, size);
 
     if ( (size / 2) > mdi->mix_buffer_size) {
-        uint32_t new_size = ((size / 2) <= (mdi->mix_buffer_size * 2))
+        uint32_t new_size = ((size / 2) <= (mdi->mix_buffer_size + MEM_CHUNK))
             ? mdi->mix_buffer_size + MEM_CHUNK : size / 2;
         int32_t *new_buf;
         if (new_size > (UINT32_MAX / sizeof(int32_t))) {
@@ -2318,7 +2318,7 @@ static int WM_GetOutput_SF2(midi * handle, int8_t *buffer, uint32_t size) {
     memset(buffer, 0, size);
 
     if ( (size / 2) > mdi->mix_buffer_size) {
-        uint32_t new_size = ((size / 2) <= (mdi->mix_buffer_size * 2))
+        uint32_t new_size = ((size / 2) <= (mdi->mix_buffer_size + MEM_CHUNK))
             ? mdi->mix_buffer_size + MEM_CHUNK : size / 2;
         int32_t *new_buf;
         if (new_size > (UINT32_MAX / sizeof(int32_t))) {
@@ -2460,7 +2460,7 @@ static int WM_GetOutput_MAFM(midi * handle, int8_t *buffer, uint32_t size) {
     memset(buffer, 0, size);
 
     if ( (size / 2) > mdi->mix_buffer_size) {
-        uint32_t new_size = ((size / 2) <= (mdi->mix_buffer_size * 2))
+        uint32_t new_size = ((size / 2) <= (mdi->mix_buffer_size + MEM_CHUNK))
             ? mdi->mix_buffer_size + MEM_CHUNK : size / 2;
         int32_t *new_buf;
         if (new_size > (UINT32_MAX / sizeof(int32_t))) {
