@@ -460,7 +460,9 @@ void _WM_SF2_Render(void *synth, int32_t *out, uint32_t frames) {
         if (s->held_count) WM_SF2_FlushHeldOffs(s);
         tsf_render_float(f, buf, (int)n, 0);
         for (i = 0; i < n * 2; i++) {
-            int32_t v = (int32_t)(buf[i] * gain);
+            float x = buf[i] * gain;
+            /* clamp like tsf_render_short() did; a loud voice exceeds int32_t */
+            int32_t v = (x > 32767.0f) ? 32767 : ((x < -32768.0f) ? -32768 : (int32_t)x);
             if (v > SF2_SILENCE_LEVEL || v < -SF2_SILENCE_LEVEL) heard = 1;
             out[i] += v;
         }
