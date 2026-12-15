@@ -420,7 +420,10 @@ char** WM_LC_Tokenize_Line(char *line_data) {
     return (token_data);
 }
 
-static int load_config(const char *config_file, const char *conf_dir) {
+/* nesting limit for "source" lines, to stop a file sourcing itself */
+#define MAX_CONFIG_DEPTH 16
+
+static int load_config(const char *config_file, const char *conf_dir, unsigned depth) {
     uint32_t config_size = 0;
     char *config_buffer = NULL;
     const char *dir_end = NULL;
@@ -432,6 +435,12 @@ static int load_config(const char *config_file, const char *conf_dir) {
     struct _patch * tmp_patch;
     char **line_tokens = NULL;
     int token_count = 0;
+
+    if (depth > MAX_CONFIG_DEPTH) {
+        _WM_GLOBAL_ERROR(WM_ERR_INVALID_ARG, "(source lines nested too deeply)", 0);
+        WM_FreePatches();
+        return (-1);
+    }
 
     config_buffer = (char *) _WM_BufferFile(config_file, &config_size);
     if (!config_buffer) {
@@ -528,7 +537,7 @@ static int load_config(const char *config_file, const char *conf_dir) {
                                 return (-1);
                             }
                         }
-                        if (load_config(new_config, config_dir) == -1) {
+                        if (load_config(new_config, config_dir, depth + 1) == -1) {
                             free(new_config);
                             free(line_tokens);
                             _WM_FreeBufferFile(config_buffer);
@@ -893,7 +902,7 @@ static int load_config(const char *config_file, const char *conf_dir) {
 }
 
 static int WM_LoadConfig(const char *config_file) {
-    return load_config(config_file, NULL);
+    return load_config(config_file, NULL, 0);
 }
 
 static int add_handle(void * handle) {
