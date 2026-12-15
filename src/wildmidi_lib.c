@@ -2711,7 +2711,7 @@ WildMidi_GetInfo(midi * handle) {
     mdi->tmp_info->current_sample = mdi->extra_info.current_sample;
     mdi->tmp_info->approx_total_samples = mdi->extra_info.approx_total_samples;
     mdi->tmp_info->mixer_options = mdi->extra_info.mixer_options;
-    mdi->tmp_info->total_midi_time = (mdi->tmp_info->approx_total_samples * 1000) / _WM_SampleRate;
+    mdi->tmp_info->total_midi_time = ((uint_least64_t)mdi->tmp_info->approx_total_samples * 1000) / _WM_SampleRate;
     if (mdi->extra_info.copyright) {
         free(mdi->tmp_info->copyright);
         mdi->tmp_info->copyright = (char *) malloc(strlen(mdi->extra_info.copyright) + 1);
