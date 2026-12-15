@@ -186,6 +186,12 @@ _WM_ParseNewHmp(const uint8_t *hmp_data, uint32_t hmp_size) {
         hmp_size -= 712;
     }
 
+    /* every chunk has a 12 byte header at least */
+    if (hmp_chunks > hmp_size / 12) {
+        _WM_GLOBAL_ERROR(WM_ERR_NOT_HMP, "file too short", 0);
+        return NULL;
+    }
+
     hmp_mdi = _WM_initMDI();
 
     _WM_midi_setup_divisions(hmp_mdi, hmp_divisions);
