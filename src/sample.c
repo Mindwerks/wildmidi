@@ -158,10 +158,10 @@ _WM_load_sample(struct _patch *sample_patch) {
             /* silent patch, leave amp alone */
         } else if (_WM_auto_amp_with_amp) {
             if (tmp_max >= -tmp_min) {
-                sample_patch->amp = (sample_patch->amp
+                sample_patch->amp = ((int_least64_t)sample_patch->amp
                                      * ((32767 << 10) / tmp_max)) >> 10;
             } else {
-                sample_patch->amp = (sample_patch->amp
+                sample_patch->amp = ((int_least64_t)sample_patch->amp
                                      * ((32768 << 10) / -tmp_min)) >> 10;
             }
         } else {
