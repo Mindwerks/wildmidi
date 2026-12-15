@@ -26,6 +26,7 @@
 #define __STDC_LIMIT_MACROS
 #include "config.h"
 
+#include <assert.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -76,6 +77,7 @@ struct xmi_ctx {
 
 /* forward declarations of private functions */
 static void DeleteEventList(midi_event *mlist);
+static midi_event *SortEventList(midi_event *mlist);
 static void CreateNewEvent(struct xmi_ctx *ctx, int32_t time); /* List manipulation */
 static int GetVLQ(struct xmi_ctx *ctx, uint32_t *quant); /* Variable length quantity */
 static int GetVLQ2(struct xmi_ctx *ctx, uint32_t *quant);/* Variable length quantity */
@@ -596,40 +598,46 @@ static void DeleteEventList(midi_event *mlist) {
     }
 }
 
-/* Sets current to the new event and updates list */
+/* Appends a new event to the unsorted list and sets current to it */
 static void CreateNewEvent(struct xmi_ctx *ctx, int32_t time) {
-    if (!ctx->list) {
-        ctx->list = ctx->current = (midi_event *) calloc(1, sizeof(midi_event));
-        ctx->current->time = (time < 0)? 0 : time;
-        return;
-    }
+    midi_event *event = (midi_event *) calloc(1, sizeof(midi_event));
 
-    if (time < 0) {
-        midi_event *event = (midi_event *) calloc(1, sizeof(midi_event));
-        event->next = ctx->list;
-        ctx->list = ctx->current = event;
-        return;
-    }
+    assert(time >= 0);
+    event->time = time;
+    if (ctx->list)
+        ctx->current->next = event;
+    else
+        ctx->list = event;
+    ctx->current = event;
+}
 
-    if (ctx->current->time > time)
-        ctx->current = ctx->list;
+/* Stable merge sort by time */
+static midi_event *SortEventList(midi_event *mlist) {
+    midi_event *a, *b, *head, **tail;
 
-    while (ctx->current->next) {
-        if (ctx->current->next->time > time) {
-            midi_event *event = (midi_event *) calloc(1, sizeof(midi_event));
-            event->next = ctx->current->next;
-            ctx->current->next = event;
-            ctx->current = event;
-            ctx->current->time = time;
-            return;
+    if (!mlist || !mlist->next)
+        return (mlist);
+
+    a = mlist;
+    for (b = mlist->next; b && b->next; b = b->next->next)
+        a = a->next;
+    b = SortEventList(a->next);
+    a->next = NULL;
+    a = SortEventList(mlist);
+
+    tail = &head;
+    while (a && b) {
+        if (b->time < a->time) {
+            *tail = b;
+            b = b->next;
+        } else {
+            *tail = a;
+            a = a->next;
         }
-
-        ctx->current = ctx->current->next;
+        tail = &(*tail)->next;
     }
-
-    ctx->current->next = (midi_event *) calloc(1, sizeof(midi_event));
-    ctx->current = ctx->current->next;
-    ctx->current->time = time;
+    *tail = a ? a : b;
+    return (head);
 }
 
 /* Conventional Variable Length Quantity */
@@ -700,7 +708,6 @@ static int ConvertEvent(struct xmi_ctx *ctx, const int32_t time,
                         const uint8_t status, const int size) {
     uint32_t delta = 0;
     int32_t data;
-    midi_event *prev;
     int i;
 
     data = read1(ctx);
@@ -781,14 +788,12 @@ static int ConvertEvent(struct xmi_ctx *ctx, const int32_t time,
         return (2);
 
     /* XMI Note On handling */
-    prev = ctx->current;
     i = GetVLQ(ctx, &delta);
     CreateNewEvent(ctx, time + delta * 3);
 
     ctx->current->status = status;
     ctx->current->data[0] = data;
     ctx->current->data[1] = 0;
-    ctx->current = prev;
 
     return (i + 2);
 }
@@ -881,8 +886,10 @@ static int32_t ConvertFiletoList(struct xmi_ctx *ctx) {
                 midi_event *ev;
                 /* pull note offs scheduled past the loop end back to it,
                  * then close the track here */
+                ctx->list = SortEventList(ctx->list);
                 for (ev = ctx->list; ev != NULL; ev = ev->next) {
                     if (ev->time > time) ev->time = time;
+                    ctx->current = ev;
                 }
                 CreateNewEvent(ctx, time);
                 ctx->current->status = 0xFF;
@@ -1070,7 +1077,7 @@ static uint32_t ExtractTracksFromXmi(struct xmi_ctx *ctx) {
             break;
         }
         ctx->timing[num] = ppqn;
-        ctx->events[num] = ctx->list;
+        ctx->events[num] = SortEventList(ctx->list);
 
         /* Increment Counter */
         num++;
