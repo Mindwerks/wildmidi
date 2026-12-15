@@ -72,7 +72,7 @@ cannot provide.
 
 CHANGELOG
 
-0.5.2 (2026-12-11)
+0.5.2 (2026-12-15)
 * Security fixes in the GUS patch loader: a heap overflow when converting
   8-bit reverse ping-pong samples and odd-length 16-bit reverse samples, and
   a divide by zero for a sample rate of 0 or a very low root frequency
@@ -90,6 +90,7 @@ CHANGELOG
   program change above 127 read past the MT-32 mapping tables
   (GHSA-6c2j-mq49-443j.) Playback through WildMidi_Open*() was not affected.
   Thanks to kukhoyeon for reporting these.
+* Multiple fixes / clean-ups throughout the code, thanks to Max Kellermann.
 * The library is API/ABI compatible with 0.4.x and 0.5.x versions.
 
 0.5.1 (2026-12-05)

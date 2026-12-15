@@ -422,16 +422,14 @@ void _WM_SF2_Event(void *synth, struct _mdi *mdi, struct _event *event) {
         _WM_SF2_Reset(mdi);
         break;
     case ev_sysex_roland_reset:
-    case ev_sysex_yamaha_reset:
-    {
+    case ev_sysex_yamaha_reset: {
         int ch;
         _WM_SF2_Reset(mdi);
         for (ch = 0; ch < 16; ch++) {
             /* CC91=40 (reverb) default for GM2/GS/XG reset by spec, undefined for GM1 spec */
             tsf_channel_midi_control(f, ch, 91, 40);
-        }
+        } }
         break;
-    }
     default: /* meta/timing events don't reach the synth */
         break;
     }
