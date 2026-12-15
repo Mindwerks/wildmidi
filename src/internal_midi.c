@@ -2248,6 +2248,7 @@ void _WM_freeMDI(struct _mdi *mdi) {
         free(mdi->tmp_info->copyright);
         free(mdi->tmp_info);
     }
+    free(mdi->extra_info.copyright);
     free(mdi);
 }
 
