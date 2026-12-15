@@ -271,6 +271,11 @@ _WM_ParseNewHmi(const uint8_t *hmi_data, uint32_t hmi_size) {
 
                 if (hmi_data[0] == 0xfe) {
                     /* HMI only event of some sort. */
+                    /* 4 bytes at least, then a delta */
+                    if (data_size < 5) {
+                        _WM_GLOBAL_ERROR(WM_ERR_NOT_HMI, "file too short", 0);
+                        goto _hmi_end;
+                    }
                     if (hmi_data[1] == 0x10) {
                         hmi_tmp = (hmi_data[4] + 5);
                         hmi_data += hmi_tmp;
