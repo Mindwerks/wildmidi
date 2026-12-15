@@ -1654,8 +1654,7 @@ void _WM_ResetToStart(struct _mdi *mdi) {
                     event->samples_to_next = 0;
                 }
                 event++;
-                if (event == NULL) break;
-            } while (event->evtype != ev_note_on);
+            } while (event->evtype != ev_note_on && event->evtype != ev_null);
         }
 
         /* Reverse scan for last note off removing any samples as we go */
