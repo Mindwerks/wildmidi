@@ -470,7 +470,7 @@ void _WM_DynamicVolumeAdjust(struct _mdi *mdi, int32_t *tmp_buffer, uint32_t buf
 void _WM_AdjustNoteVolumes(struct _mdi *mdi, uint8_t ch, struct _note *nte) {
     double premix_dBm;
     double premix_lin;
-    uint8_t pan_ofs;
+    int pan_ofs;
     double premix_dBm_left;
     double premix_dBm_right;
     double premix_left;
@@ -502,6 +502,7 @@ void _WM_AdjustNoteVolumes(struct _mdi *mdi, uint8_t ch, struct _note *nte) {
     MIDI_EVENT_DEBUG(_WM_FUNCTION,ch, 0);
 
     if (pan_ofs > 127) pan_ofs = 127;
+    else if (pan_ofs < 0) pan_ofs = 0;
     premix_dBm_left = dBm_pan_volume[(127-pan_ofs)];
     premix_dBm_right = dBm_pan_volume[pan_ofs];
 
