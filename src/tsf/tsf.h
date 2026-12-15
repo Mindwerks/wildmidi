@@ -1072,7 +1072,7 @@ static int tsf_load_presets(tsf* res, struct tsf_hydra *hydra, unsigned int font
 				if (ppgen->genOper == GenKeyRange) { plokey = ppgen->genAmount.range.lo; phikey = ppgen->genAmount.range.hi; continue; }
 				if (ppgen->genOper == GenVelRange) { plovel = ppgen->genAmount.range.lo; phivel = ppgen->genAmount.range.hi; continue; }
 				if (ppgen->genOper != GenInstrument) continue;
-				if (ppgen->genAmount.wordAmount >= hydra->instNum - 1) continue; // the last INST is the terminal record
+				if (ppgen->genAmount.wordAmount >= hydra->instNum - 1) break; // the last INST is the terminal record
 				pinst = hydra->insts + ppgen->genAmount.wordAmount;
 				for (pibag = hydra->ibags + tsf_hydra_clamp_start(pinst->instBagNdx, hydra->ibagNum - 1), pibagEnd = hydra->ibags + tsf_hydra_clamp_end(pinst->instBagNdx, pinst[1].instBagNdx, hydra->ibagNum - 1); pibag != pibagEnd; pibag++)
 				{
@@ -1081,9 +1081,12 @@ static int tsf_load_presets(tsf* res, struct tsf_hydra *hydra, unsigned int font
 					{
 						if (pigen->genOper == GenKeyRange) { ilokey = pigen->genAmount.range.lo; ihikey = pigen->genAmount.range.hi; continue; }
 						if (pigen->genOper == GenVelRange) { ilovel = pigen->genAmount.range.lo; ihivel = pigen->genAmount.range.hi; continue; }
-						if (pigen->genOper == GenSampleID && ihikey >= plokey && ilokey <= phikey && ihivel >= plovel && ilovel <= phivel) regionCount++;
+						if (pigen->genOper != GenSampleID) continue;
+						if (ihikey >= plokey && ilokey <= phikey && ihivel >= plovel && ilovel <= phivel) regionCount++;
+						break; // like in the build pass, the sampleID ends the zone
 					}
 				}
+				break; // and so does the instrument
 			}
 		}
 
