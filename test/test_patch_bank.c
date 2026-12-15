@@ -7,9 +7,13 @@
 #undef NDEBUG /* the asserts are the test; keep them in a Release build */
 #include <assert.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "wildmidi_lib.h"
+#include "internal_midi.h"
 #include "patches.h"
+#include "sample.h"
 
 struct _mdi;
 extern struct _patch *_WM_get_patch_data(struct _mdi *mdi, uint16_t patchid);
@@ -47,6 +51,19 @@ int main(void) {
        stand in, rather than playing silence */
     assert(_WM_get_patch_data(NULL, 0x0017) == &b0_p24);
     assert(_WM_get_patch_data(NULL, 0x0819) == &b0_p24);
+
+    /* requests resolving to the same patch reference it only once */
+    {
+        static struct _mdi mdi;
+        static struct _sample s;
+        b0_p24.loaded = 1;
+        b0_p24.first_sample = &s;
+        _WM_load_patch(&mdi, 0x0018);
+        _WM_load_patch(&mdi, 0x0818);
+        _WM_load_patch(&mdi, 0x0019);
+        assert(mdi.patch_count == 1);
+        free(mdi.patches);
+    }
 
     return 0;
 }
