@@ -340,6 +340,9 @@ static int get_hmp_vlq(const uint8_t **pp, uint32_t *remaining, uint32_t *quant)
 
     *quant = 0;
     while (*remaining) {
+        /* a MIDI VLQ holds 28 bits */
+        if (shift > 21)
+            return (-1);
         (*remaining)--;
         if (*p & 0x80) {
             *quant |= (uint32_t)(*p++ & 0x7F) << shift;
