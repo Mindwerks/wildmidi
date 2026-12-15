@@ -154,7 +154,9 @@ _WM_load_sample(struct _patch *sample_patch) {
                 tmp_min = samp_min;
             tmp_sample = tmp_sample->next;
         } while (tmp_sample);
-        if (_WM_auto_amp_with_amp) {
+        if (tmp_max == 0 && tmp_min == 0) {
+            /* silent patch, leave amp alone */
+        } else if (_WM_auto_amp_with_amp) {
             if (tmp_max >= -tmp_min) {
                 sample_patch->amp = (sample_patch->amp
                                      * ((32767 << 10) / tmp_max)) >> 10;
