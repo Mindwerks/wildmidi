@@ -83,6 +83,10 @@ CHANGELOG
   the config parser read out of bounds on short `env_time`/`env_level`
   options and on `dir ""`, which is now rejected (GHSA-wrc2-gjfj-7r54.)
   Thanks to Bugsy Hewitt for reporting these.
+* GUS patches: a 16-bit ping-pong loop starting at the first frame of its
+  sample now starts on that frame; it used to start one frame late (in
+  freepats: programs 94, 102 and 125). Reverse ping-pong samples, which
+  crashed or played garbage, now play correctly.
 * Security fixes in WildMidi_ConvertToMidi()/WildMidi_ConvertBufferToMidi():
   a very long MUS delay overflowed a stack buffer, an XMI SysEx or meta event
   longer than the file copied memory from past the input into the MIDI
