@@ -9,15 +9,15 @@ designed so that it is easy to include WildMIDI into applications
 that wish to include MIDI file playback.
 
 Version: 0.5.2
-Licenses: GPLv3+ and LGPLv3
+Licenses: LGPLv3 (library), and GPLv3+ (player)
 Website: https://github.com/Mindwerks/wildmidi
 
 PLATFORMS:
 
-* Linux: Arch, Debian, Fedora, Ubuntu, etc (player: ALSA, OSS,
-  or optionally OpenAL output.)
-* Windows: x86 and x64
-* macOS: x86, x64, and powerpc (player: CoreAudio output.)
+* Linux: Arch, Debian, Fedora, Ubuntu, etc (player: ALSA, or
+  OSS output.)
+* Windows: x86, x64, arm64 (player: winmm output)
+* macOS: arm64, x64, x86, powerpc (player: CoreAudio output)
 * FreeBSD, Debian kFreeBSD (player: OSS output)
 * OpenBSD (player: sndio output)
 * NetBSD (player: netbsd output)
@@ -31,6 +31,7 @@ BUILD FROM SOURCE:
 Requirements:
 * cmake
 * GCC or clang / Xcode / VisualStudio / MinGW or MinGW-w64
+* Android: Android NDK.
 * DOS port: DJGPP / GNU make
 * OS/2 port: OpenWatcom (tested with version 1.9 and newer), or
   EMX/GCC KLIBC environment (build tested under linux using
@@ -42,11 +43,11 @@ Requirements:
 
 TESTING YOUR CHANGES:
 
-Besides cmake, eight hand-maintained makefiles (amiga/Makefile,
-amiga/Makefile.vbcc, djgpp/Makefile, macosx/Makefile, mingw/Makefile,
-os2/makefile.emx, os2/makefile.wat, win32wat/makefile) each keep their own list
-of objects, so a change that builds fine under cmake can still break them.
-ci-local.sh runs the GitHub CI jobs locally to catch that before you push:
+Besides cmake, several hand-maintained makefiles (e.g.: see directories
+android/, amiga/, djgpp/, macosx/, mingw/, msvc/, os2/, win32wat/), each
+keep their own list of objects. So a change that builds fine under cmake
+can still break them. ci-local.sh script runs the GitHub CI jobs locally
+to catch that before you push:
 
 ```sh
 ./ci-local.sh --docker              compile jobs, in a container
@@ -72,30 +73,29 @@ cannot provide.
 
 CHANGELOG
 
-0.5.2 (2026-12-15)
-* Security fixes in the GUS patch loader: a heap overflow when converting
-  8-bit reverse ping-pong samples and odd-length 16-bit reverse samples, and
-  a divide by zero for a sample rate of 0 or a very low root frequency
-  (GHSA-crc4-wj7m-j8pc, GHSA-wrc2-gjfj-7r54.)
-* Security fix: WildMidi_GetMidiOutput() could write past its buffer for a
-  MIDI file with long text events (GHSA-wrc2-gjfj-7r54.)
-* Security fixes: a long file name overflowed the error string buffer, and
-  the config parser read out of bounds on short `env_time`/`env_level`
-  options and on `dir ""`, which is now rejected (GHSA-wrc2-gjfj-7r54.)
-  Thanks to Bugsy Hewitt for reporting these.
+0.5.2 (2026-12-20)
 * GUS patches: a 16-bit ping-pong loop starting at the first frame of its
   sample now starts on that frame; it used to start one frame late (in
   freepats: programs 94, 102 and 125). Reverse ping-pong samples, which
   crashed or played garbage, now play correctly.
-* Security fixes in WildMidi_ConvertToMidi()/WildMidi_ConvertBufferToMidi():
-  a very long MUS delay overflowed a stack buffer, an XMI SysEx or meta event
-  longer than the file copied memory from past the input into the MIDI
-  output, truncated MUS and XMI files were read past their end, and an XMI
-  program change above 127 read past the MT-32 mapping tables
-  (GHSA-6c2j-mq49-443j.) Playback through WildMidi_Open*() was not affected.
-  Thanks to kukhoyeon for reporting these.
 * Multiple fixes / clean-ups throughout the code, thanks to Max Kellermann.
-* The library is API/ABI compatible with 0.4.x and 0.5.x versions.
+* Security fixes in the GUS patch loader: a heap overflow when converting
+  8-bit reverse ping-pong samples and odd-length 16-bit reverse samples,
+  and a divide by zero for a sample rate of 0 or a very low root frequency
+  (GHSA-crc4-wj7m-j8pc, GHSA-wrc2-gjfj-7r54.)
+* Security fix: WildMidi_GetMidiOutput() could write past its buffer for a
+  MIDI file with long text events (GHSA-wrc2-gjfj-7r54.)
+* Security fixes: the config parser read out of bounds on short env_time
+  and env_level options and on empty `dir` directive, which are now rejected
+  (GHSA-wrc2-gjfj-7r54.) Reported by Bugsy Hewitt.
+* Security fixes in WildMidi_ConvertToMidi()/WildMidi_ConvertBufferToMidi()
+  with crafted files: A very long MUS delay overflowed a stack buffer,
+  an XMI SysEx or meta event longer than the file copied memory from past
+  the input into the MIDI output, truncated MUS and XMI files were read past
+  their end, an XMI program change above 127 read past MT-32 mapping tables
+  (GHSA-6c2j-mq49-443j. Playback through WildMidi_Open*() was not affected.)
+  Reported by kukhoyeon.
+* Hardened error string buffer string prints.
 
 0.5.1 (2026-12-05)
 * Support for playing and converting Yamaha SMAF (`.mmf`) ringtone files:

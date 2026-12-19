@@ -1,7 +1,6 @@
 # Update the version number (main build system):
 
-- include/wildmidi_lib.h
-- CMakeLists.txt
+- wildmidi_lib.h, CMakeLists.txt, README
 
 
 # Update the so version and dylib version (main build system):
