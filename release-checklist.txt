@@ -1,0 +1,40 @@
+# Update the version number (main build system):
+
+- include/wildmidi_lib.h
+- CMakeLists.txt
+
+
+# Update the so version and dylib version (main build system):
+
+- CMakeLists.txt
+
+
+# Update the hand-maintained config files for new version (and
+  possibly other changes):
+
+- djgpp/config.h
+- os2/config.h
+- amiga/config.h
+- android/jni/config.h
+- macosx/config.h
+- macosx/Makefile
+- mingw/config.h
+- msvc/config.h
+- win32wat/config.h
+
+
+# Edit hand-maintained build system files for possibly other
+  changes:
+
+- djgpp/Makefile
+- os2/makefile*
+- os2/wildmidi.def (make sure to update version, and add any
+  new library exports here.)
+- amiga/Makefile*
+- amiga/*.cfg
+- android/*
+- android/jni/*.mk
+- macosx/Makefile (make sure to update dylib versions here.)
+- mingw/Makefile
+- msvc/Makefile*
+- win32wat/makefile
