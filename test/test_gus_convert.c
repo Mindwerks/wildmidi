@@ -145,6 +145,41 @@ static void ping_pong_layout(void) {
     free_samples(s);
 }
 
+static int16_t frame16(uint32_t frame) {
+    return (int16_t)(uint16_t)(((frame * 2 * 37 + 1) & 0xff)
+            | (((frame * 2 + 1) * 37 + 1) & 0xff) << 8);
+}
+
+/* 0.5.1 started a 16-bit ping-pong loop at frame 0 one frame late. */
+static void ping_pong_16bit_loop_at_first_frame(void) {
+    static const int order[] = { 0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6, 7 };
+    struct _sample *s;
+    int i;
+    make_pat(SAMPLE_16BIT | SAMPLE_LOOP | SAMPLE_PINGPONG, 16, 0, 10, 0, 44100, 261626);
+    s = load();
+    assert(s != NULL);
+    assert(s->data_length == 18 << 10);
+    assert(s->loop_start == 5 << 10 && s->loop_end == 15 << 10);
+    for (i = 0; i < 18; i++)
+        assert(s->data[i] == frame16(order[i]));
+    free_samples(s);
+}
+
+/* Reversing comes first, mirroring the loop points, then the loop unrolls. */
+static void reverse_ping_pong_layout(void) {
+    static const int order[] = { 7, 6, 5, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1, 0 };
+    struct _sample *s;
+    int i;
+    make_pat(SAMPLE_LOOP | SAMPLE_PINGPONG | SAMPLE_REVERSE, 8, 2, 5, 0, 44100, 261626);
+    s = load();
+    assert(s != NULL);
+    assert(s->data_length == 14 << 10);
+    assert(s->loop_start == 6 << 10 && s->loop_end == 12 << 10);
+    for (i = 0; i < 14; i++)
+        assert(s->data[i] == (int16_t)(uint16_t)(((order[i] * 37 + 1) & 0xff) << 8));
+    free_samples(s);
+}
+
 /* The unrolled loop of every ping-pong variant reads the same both ways. */
 static void ping_pong_loops_are_palindromes(void) {
     static const uint32_t starts[] = { 0, 2, 6 };
@@ -182,6 +217,8 @@ int main(void) {
     zero_rate_and_root_are_rejected();
     empty_loop_is_not_looped();
     ping_pong_layout();
+    ping_pong_16bit_loop_at_first_frame();
+    reverse_ping_pong_layout();
     ping_pong_loops_are_palindromes();
     unrolled_length_must_fit();
 
