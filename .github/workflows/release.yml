@@ -42,6 +42,7 @@ jobs:
           assets=(dist/*.tar.gz dist/*.zip dist/SHA256SUMS)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+            gh release edit "$GITHUB_REF_NAME" --draft=false
           else
             previous=$(git describe --tags --abbrev=0 --match 'wildmidi-*' "$GITHUB_REF_NAME^")
             # given the assets, gh keeps the release a draft until all are uploaded
