@@ -85,7 +85,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup cross-os2emx
-        uses: komh/setup-cross-os2emx@v1
+        uses: komh/setup-cross-os2emx@c96c20f10cbc2f87ef656abbcdd0d1d6ded33c4a # v1.2.1
         with:
           platform: linux-x64
       - name: Build
