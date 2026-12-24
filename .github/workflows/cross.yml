@@ -4,6 +4,7 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -38,7 +39,20 @@ jobs:
       - name: Build
         run: |
           export PATH=/opt/djgpp/i586-pc-msdosdjgpp/bin:/opt/djgpp/bin:$PATH
+          export DXE_LD_LIBRARY_PATH=/opt/djgpp/i586-pc-msdosdjgpp/lib
           make -C djgpp CROSS=i586-pc-msdosdjgpp USE_DXE=0
+          test -f djgpp/wildmidi.dxe # make ignores dxe3gen errors
+          i586-pc-msdosdjgpp-strip djgpp/wildmidi.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wildmidi-dos
+          if-no-files-found: error
+          path: |
+            djgpp/wildmidi.exe
+            djgpp/wildmidi.dxe
+            djgpp/libWildMidi.a
+            djgpp/libWildMidi_dxe.a
+          retention-days: 14
 
   amiga-m68k:
     runs-on: ubuntu-latest
@@ -77,6 +91,17 @@ jobs:
       - name: Build
         run: |
           make -C os2 -f makefile.emx CROSS=i686-pc-os2-emx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wildmidi-os2-emx
+          if-no-files-found: error
+          path: |
+            os2/wildmidi.exe
+            os2/wildmidi.dll
+            os2/wildmidi.lib
+            os2/wildmidi.a
+            os2/wildmidi_dll.a
+          retention-days: 14
       - name: distclean
         run: |
           make -C os2 -f makefile.emx distclean

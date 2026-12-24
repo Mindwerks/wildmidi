@@ -37,3 +37,13 @@
 - mingw/Makefile
 - msvc/Makefile*
 - win32wat/makefile
+
+
+# Publish:
+
+- set the release date in the README changelog; the release notes are
+  taken from there
+- wait for CI on master to pass, then push an annotated tag:
+    git tag -a wildmidi-X.Y.Z -m "wildmidi-X.Y.Z release"
+    git push origin wildmidi-X.Y.Z
+  release.yml builds the packages and publishes the GitHub release
