@@ -74,7 +74,7 @@ libWildMidi.a: $(LIB_OBJ)
 
 libWildMidi_dxe.a: wildmidi.dxe
 wildmidi.dxe: $(LIB_OBJ)
-	-$(DXE3GEN) -Y libWildMidi_dxe.a -o $@ -E _WildMidi_ -U  $^ -lgcc
+	-$(DXE3GEN) -Y libWildMidi_dxe.a -o $@ -E _WildMidi_ -U  $^ -L$(dir $(shell $(CC) -print-libgcc-file-name)) -lgcc
 
 wildmidi.exe: lib$(WM_LINK).a $(PLAYER_OBJ)
 	$(LD) -o $@ $(PLAYER_OBJ) $(LDFLAGS)

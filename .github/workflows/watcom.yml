@@ -4,6 +4,7 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -18,6 +19,15 @@ jobs:
         run: |
           cd os2 && wmake -f makefile.wat
           cd ..
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wildmidi-os2-watcom
+          if-no-files-found: error
+          path: |
+            os2/wildmidi.exe
+            os2/wildmidi.dll
+            os2/wildmidi.lib
+          retention-days: 14
       - name: distclean
         run: |
           cd os2 && wmake -f makefile.wat distclean

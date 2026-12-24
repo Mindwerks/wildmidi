@@ -223,9 +223,11 @@ job_djgpp() {
     fi
     run_job djgpp "
         PATH='$DJGPP_DIR/i586-pc-msdosdjgpp/bin:$_dj':\$PATH;
-        export PATH;
+        DXE_LD_LIBRARY_PATH='$DJGPP_DIR/i586-pc-msdosdjgpp/lib';
+        export PATH DXE_LD_LIBRARY_PATH;
         make -C '$REPO/djgpp' CROSS=i586-pc-msdosdjgpp USE_DXE=0 clean >/dev/null 2>&1;
         make -C '$REPO/djgpp' -j$JOBS CROSS=i586-pc-msdosdjgpp USE_DXE=0 &&
+        test -f '$REPO/djgpp/wildmidi.dxe' &&
         make -C '$REPO/djgpp' CROSS=i586-pc-msdosdjgpp USE_DXE=0 distclean
     "
 }

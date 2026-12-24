@@ -1,0 +1,48 @@
+name: release
+
+on:
+  push:
+    tags: ['wildmidi-*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/main.yml
+
+  bsd:
+    uses: ./.github/workflows/bsd.yml
+
+  cross:
+    uses: ./.github/workflows/cross.yml
+
+  watcom:
+    uses: ./.github/workflows/watcom.yml
+
+  publish:
+    needs: [build, bsd, cross, watcom]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package
+        run: .ci/package-release.sh "$GITHUB_REF_NAME" artifacts dist
+      - name: Create release if needed and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            previous=$(git describe --tags --abbrev=0 --match 'wildmidi-*' "$GITHUB_REF_NAME^")
+            gh release create "$GITHUB_REF_NAME" --verify-tag \
+              --title "WildMIDI ${GITHUB_REF_NAME#wildmidi-}" \
+              --notes-file dist/notes.md --generate-notes --notes-start-tag "$previous"
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip dist/SHA256SUMS --clobber
