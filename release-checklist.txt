@@ -43,7 +43,10 @@
 
 - set the release date in the README changelog; the release notes are
   taken from there
-- wait for CI on master to pass, then push an annotated tag:
+- commit and push the release edits to master and wait for CI to pass
+- tag that commit, from an up to date master, and push the tag:
     git tag -a wildmidi-X.Y.Z -m "wildmidi-X.Y.Z release"
     git push origin wildmidi-X.Y.Z
-  release.yml builds the packages and publishes the GitHub release
+  release.yml builds the packages and publishes the GitHub release; if
+  you already created the release, it only adds the files and leaves
+  your notes alone

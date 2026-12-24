@@ -5,8 +5,9 @@
 # Usage: package-release.sh <tag> <artifacts-dir> <out-dir>
 #
 # <artifacts-dir> holds one directory per artifact uploaded by main.yml,
-# bsd.yml, cross.yml and watcom.yml. Writes the source tarball, the binary packages, SHA256SUMS and
-# notes.md (taken from the README changelog) to <out-dir>.
+# bsd.yml, cross.yml and watcom.yml. Writes the source tarball, the binary
+# packages, SHA256SUMS and notes.md (taken from the README changelog) to
+# <out-dir>.
 #
 # This file is part of WildMIDI and shares its license.
 
@@ -27,6 +28,23 @@ grep -q "^PROJECT(wildmidi .*VERSION $VERSION)" CMakeLists.txt || {
     exit 1
 }
 
+third_party_notices() {
+    local source
+
+    cat NOTICE
+    printf '\n==== src/tsf/tsf.h ====\n\n'
+    sed -n '/^   LICENSE (MIT)/,/OTHER DEALINGS IN THE SOFTWARE/p' src/tsf/tsf.h
+    for source in include/synth_bank.h src/getopt_long.c src/player/out_sndio.c; do
+        printf '\n==== %s ====\n\n' "$source"
+        sed '/^#/Q' "$source"
+    done
+}
+
+copy_licenses() {
+    cp -r docs/license "$1/"
+    third_party_notices >"$1/license/THIRD-PARTY.txt"
+}
+
 package() {
     local artifact=$1 platform=$2 format=$3
     local name=wildmidi-$VERSION-$platform
@@ -35,7 +53,7 @@ package() {
     cp -r "$ARTIFACTS/$artifact" "$dir"
     cp README.md COPYING cfg/wildmidi.cfg "$dir/"
     mkdir "$dir/docs"
-    cp -r docs/license "$dir/docs/"
+    copy_licenses "$dir/docs"
 
     # CI installs into its own work directory; make the .pc file relocatable
     sed -i -e 's|^prefix=.*|prefix=${pcfiledir}/../..|' \
@@ -69,7 +87,8 @@ add_dos_text() {
     cp COPYING "$dir/COPYING.txt"
     cp cfg/wildmidi.cfg "$dir/"
     cp docs/*.md "$dir/docs/"
-    cp -r docs/formats docs/license docs/man "$dir/docs/"
+    cp -r docs/formats docs/man "$dir/docs/"
+    copy_licenses "$dir/docs"
     find "$dir" \( -name '*.txt' -o -name '*.cfg' -o -name '*.md' \) -exec sed -i 's/\r*$/\r/' {} +
 }
 
@@ -124,9 +143,4 @@ package_os2
 
 (cd "$OUT" && sha256sum wildmidi-"$VERSION"*.tar.gz wildmidi-"$VERSION"*.zip >SHA256SUMS)
 
-{
-    awk -v v="$VERSION" '$1 == v && /\(/ { on = 1; next } on && /^[0-9]+\.[0-9]+\.[0-9]+ \(/ { exit } on' README.md
-    printf 'Checksums (SHA256):\n\n```\n'
-    cat "$OUT/SHA256SUMS"
-    printf '```\n'
-} >"$OUT/notes.md"
+awk -v v="$VERSION" '$1 == v && /\(/ { on = 1; next } on && /^[0-9]+\.[0-9]+\.[0-9]+ \(/ { exit } on' README.md >"$OUT/notes.md"
