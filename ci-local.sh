@@ -145,7 +145,7 @@ os2emx:cross.yml:OS/2 EMX cross build
 android:cross.yml:Android NDK build
 watcom-os2:watcom.yml:OpenWatcom OS/2 build
 watcom-win32:watcom.yml:OpenWatcom Win32 build
-freebsd:bsd.yml:FreeBSD 14.4 in qemu (--qemu)
+freebsd:bsd.yml:FreeBSD 14.5 in qemu (--qemu)
 openbsd:bsd.yml:OpenBSD 7.9 in qemu (--qemu)
 netbsd:bsd.yml:NetBSD 10.1 in qemu (--qemu)
 "

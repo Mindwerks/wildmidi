@@ -31,7 +31,7 @@ MODE=${5:-}
 case $OS in
 freebsd)
     OSVER=14.5
-    BUILDER_TAG=v0.15.0
+    BUILDER_TAG=v0.17.0
     CMAKE_OPTS="-DWANT_OSS=ON"
     SETUP_CMD="sudo pkg update -q"
     INSTALL_CMD="sudo pkg install -y cmake-core"

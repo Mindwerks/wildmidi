@@ -1,4 +1,4 @@
-.TH wildmidi.cfg 5 "12 July 2026" "" "WildMidi Config File"
+.TH wildmidi.cfg 5 "24 December 2026" "" "WildMidi Config File"
 .SH NAME
 wildmidi.cfg \- Config file for libWildMidi
 .PP
@@ -38,7 +38,7 @@ Forces WildMIDI to amplify samples to their maximum level then apply the amp=% i
 Change the search path for config and patch files to \fIdir\-name\fP. This is specific to the current config file and carried to any included config file unless they have their own \fBdir\fP setting. Any included file that has its own \fBdir\fP setting does not effect the \fBdir\fP setting of the current config file.
 .PP
 .IP "\fBsource\fP \fIinclude\-confg\fP"
-Include the settings from \fIinclude\-config\fP. Any patch already set will be over\-ridden by the included config file.
+Include the settings from \fIinclude\-config\fP. Any patch already set will be over\-ridden by the included config file. Included files can be nested up to 16 levels deep.
 .PP
 .IP "\fBsoundfont\fP \fIsf2\-file\fP"
 Render using the SoundFont2 file \fIsf2\-file\fP instead of Gravis Ultrasound patches. Relative paths are resolved against the config file directory, the same as \fBsource\fP. This allows an existing timidity.cfg that names a SoundFont to be used as\-is.
@@ -61,10 +61,10 @@ This is the MIDI patch number the instrument belongs to.
 The filename of the Gravis Ultrasound compatible patch file. If the filename is missing the .pat extension, libWildMidi will add .pat when attempting to load the file.
 .PP
 .IP "\fBamp=\fP\fIvolume\fP"
-Force the volume of the samples in this patch to \fIvolume\fP% prior to using it.
+Force the volume of the samples in this patch to \fIvolume\fP% prior to using it. The maximum is 3199; larger values are ignored.
 .PP
 .IP "\fBnote=\fP\fImidinote\fP"
-Use note \fImidinote\fP when playing the samples in this patch. NOTE: this is for instruments listed under drumset.
+Use note \fImidinote\fP when playing the samples in this patch. NOTE: this is for instruments listed under drumset. Values above 127 are ignored.
 .PP
 .IP "\fBkeep=loop\fP"
 Play the samples in this patch with the loop, when normally we would not for this instrument.

@@ -73,7 +73,7 @@ cannot provide.
 
 CHANGELOG
 
-0.5.2 (2026-12-20)
+0.5.2 (2026-12-24)
 * GUS patches: a 16-bit ping-pong loop starting at the first frame of its
   sample now starts on that frame; it used to start one frame late (in
   freepats: programs 94, 102 and 125). Reverse ping-pong samples, which
@@ -96,6 +96,10 @@ CHANGELOG
   (GHSA-6c2j-mq49-443j. Playback through WildMidi_Open*() was not affected.)
   Reported by kukhoyeon.
 * Hardened error string buffer string prints.
+* Config files: `source` lines can nest at most 16 levels deep, so a file
+  which includes itself is now rejected instead of crashing. An `amp=` above
+  3199 or a `note=` above 127 is ignored.
+* The library is API/ABI compatible with 0.4.x and 0.5.x versions.
 
 0.5.1 (2026-12-05)
 * Support for playing and converting Yamaha SMAF (`.mmf`) ringtone files:
