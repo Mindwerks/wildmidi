@@ -49,4 +49,4 @@
     git push origin wildmidi-X.Y.Z
   release.yml builds the packages and publishes the GitHub release; if
   you already created the release, it adds the files (replacing any with
-  the same name) and leaves your notes alone
+  the same name), publishes it if it is a draft and leaves your notes alone
