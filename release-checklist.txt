@@ -48,5 +48,5 @@
     git tag -a wildmidi-X.Y.Z -m "wildmidi-X.Y.Z release"
     git push origin wildmidi-X.Y.Z
   release.yml builds the packages and publishes the GitHub release; if
-  you already created the release, it only adds the files and leaves
-  your notes alone
+  you already created the release, it adds the files (replacing any with
+  the same name) and leaves your notes alone
